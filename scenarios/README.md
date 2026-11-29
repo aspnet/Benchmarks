@@ -51,6 +51,12 @@ The [Minimal Todo package](minimal-todo/README.md) contains frozen standalone
 C#, Go and Rust applications, a versioned HTTP contract, and native Crank
 Dockerfile scenarios with separate operator topology profiles.
 
+## Medium event pipeline
+
+The [Medium event pipeline package](medium-event-pipeline/README.md) contains
+the selected C#05, Go02 and Rust04 representatives, an external receiver and
+fixed-arrival k6 scenarios for 1-CPU and 2-CPU application quotas.
+
 ## Plaintext benchmarks
 
 The source code for these benchmarks is located [here](https://github.com/aspnet/benchmarks/tree/main/src/Benchmarks).

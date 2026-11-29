@@ -1,0 +1,159 @@
+variables:
+  serverAddress: ""
+  receiverAddress: ""
+  serverPort: 5017
+  receiverPort: 5018
+  mediumRunId: "" # Supply a fresh 16-character lowercase hex namespace per run.
+  rate: 3300
+  vus: 1024
+
+jobs:
+  medium-receiver:
+    sources:
+      app:
+        repository: https://github.com/aspnet/Benchmarks.git
+        branchOrCommit: main
+        destinationFolder: app
+        cacheOnAgent: false
+    project: app/src/BenchmarksApps/MediumEventPipeline/receiver/MediumReceiver.csproj
+    framework: net10.0
+    sdkVersion: 10.0.404
+    selfContained: false
+    arguments: "--urls http://0.0.0.0:{{job.Port}} --run-id {{mediumRunId}} --max-concurrent-batches 64 --max-connections 128"
+    port: 5018
+    path: /healthz
+    readyStateText: Medium receiver ready.
+    timeout: 1800
+    buildTimeout: "00:10:00"
+    startTimeout: "00:05:00"
+    options:
+      requiredOperatingSystem: linux
+
+  medium-csharp:
+    sources:
+      app:
+        repository: https://github.com/aspnet/Benchmarks.git
+        branchOrCommit: main
+        destinationFolder: app
+        cacheOnAgent: false
+    project: app/src/BenchmarksApps/MediumEventPipeline/csharp/EventPipeline.csproj
+    framework: net10.0
+    sdkVersion: 10.0.404
+    selfContained: false
+    buildArguments:
+      - "-p:RestoreLockedMode=true"
+    arguments: "--urls http://0.0.0.0:{{job.Port}} --sink http://{{receiverAddress}}:{{receiverPort}} --run-id {{mediumRunId}} --profile production"
+    port: 5017
+    path: /healthz
+    readyStateText: Application started.
+    cpuLimitRatio: 2
+    memoryLimitInBytes: 1073741824
+    timeout: 1800
+    buildTimeout: "00:10:00"
+    startTimeout: "00:05:00"
+    options:
+      requiredOperatingSystem: linux
+
+  medium-native:
+    sources:
+      app:
+        repository: https://github.com/aspnet/Benchmarks.git
+        branchOrCommit: main
+        destinationFolder: app
+        cacheOnAgent: false
+    executable: app/src/BenchmarksApps/MediumEventPipeline/launch_native.py
+    noBuild: true
+    selfContained: false
+    arguments: ""
+    port: 5017
+    path: /healthz
+    cpuLimitRatio: 2
+    memoryLimitInBytes: 1073741824
+    timeout: 1800
+    buildTimeout: "00:10:00"
+    startTimeout: "00:15:00"
+    environmentVariables:
+      MEDIUM_LISTEN: "http://0.0.0.0:{{job.Port}}"
+      MEDIUM_SINK: "http://{{receiverAddress}}:{{receiverPort}}"
+      MEDIUM_RUN: "{{mediumRunId}}"
+    options:
+      requiredOperatingSystem: linux
+
+  medium-load:
+    sources:
+      app:
+        repository: https://github.com/aspnet/Benchmarks.git
+        branchOrCommit: main
+        destinationFolder: app
+        cacheOnAgent: false
+    executable: app/src/BenchmarksApps/MediumEventPipeline/load/launch_crank_k6.py
+    noBuild: true
+    selfContained: false
+    isConsoleApp: true
+    waitForExit: true
+    arguments: ""
+    timeout: 1800
+    startTimeout: "00:20:00"
+    environmentVariables:
+      TARGET_URL: "http://{{serverAddress}}:{{serverPort}}/events"
+      MEDIUM_RECEIVER_URL: "http://{{receiverAddress}}:{{receiverPort}}"
+      MEDIUM_RUN: "{{mediumRunId}}"
+      RUN_TOKEN: "{{mediumRunId}}"
+      MEDIUM_PREWARM_EVENT: '{"eventId":"00000000-0000-0000-0000-000000000000","source":"sensor-01","kind":"gauge","valueMilli":1,"occurredUtc":"2026-10-12T10:00:00Z"}'
+      MEDIUM_WAIT_FOR_HEALTH_SECONDS: "900"
+      RESTART: "0"
+      SHARD: "0"
+      RATE: "{{rate}}"
+      PREALLOCATED_VUS: "{{vus}}"
+      MAX_VUS: "{{vus}}"
+      REQUEST_TIMEOUT_MS: "5000"
+      EVIDENCE_LIMIT: "0"
+    options:
+      requiredOperatingSystem: linux
+      downloadOutput: true
+      downloadFiles:
+        - app/src/BenchmarksApps/MediumEventPipeline/load/warmup-summary.json
+        - app/src/BenchmarksApps/MediumEventPipeline/load/measurement-summary.json
+        - app/src/BenchmarksApps/MediumEventPipeline/load/prewarm.json
+        - app/src/BenchmarksApps/MediumEventPipeline/load/application-stats.json
+        - app/src/BenchmarksApps/MediumEventPipeline/load/receiver-stats.json
+
+scenarios:
+  csharp:
+    receiver: {job: medium-receiver}
+    application: {job: medium-csharp}
+    load: {job: medium-load}
+  go:
+    receiver: {job: medium-receiver}
+    application:
+      job: medium-native
+      readyStateText: "listening="
+      environmentVariables:
+        MEDIUM_APP: go-02
+    load: {job: medium-load}
+  rust:
+    receiver: {job: medium-receiver}
+    application:
+      job: medium-native
+      readyStateText: "listening "
+      environmentVariables:
+        MEDIUM_APP: rust-04
+    load: {job: medium-load}
+
+profiles:
+  1cpu:
+    variables:
+      rate: 2200
+    agents:
+      receiver: {}
+      application:
+        cpuLimitRatio: 1
+      load: {}
+  2cpu:
+    variables:
+      rate: 3300
+    agents:
+      receiver: {}
+      application:
+        cpuLimitRatio: 2
+      load: {}

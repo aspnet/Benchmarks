@@ -1,0 +1,179 @@
+{
+  "sourceRevision": "7ade3ae5ac9f797ed48e434da06d8cdd24476098",
+  "sourceRoot": "skills/generated-scenario-workflow/scenarios/medium-event-pipeline",
+  "specificationSha256": "c1c847589aa5b758d504a227027ac9742a8116d646698de42d57670c5b79532d",
+  "files": [
+    {
+      "file": "csharp/Contracts.cs",
+      "source": "campaigns/medium-stable-v1.1-20261022/outputs/csharp-05/Contracts.cs",
+      "sha256": "5d4e909fdd3b13c7c9447f98267ccd07936e0e37dc49bc3e08423f376b6f33d5"
+    },
+    {
+      "file": "csharp/Directory.Build.props",
+      "source": "campaigns/medium-stable-v1.1-20261022/outputs/csharp-05/Directory.Build.props",
+      "sha256": "5c10e0dca89d53fa828e2b8ad817f7ddeccb7775bef36c1e75dba0d87a103ee6"
+    },
+    {
+      "file": "csharp/Directory.Build.targets",
+      "source": "campaigns/medium-stable-v1.1-20261022/outputs/csharp-05/Directory.Build.targets",
+      "sha256": "5c10e0dca89d53fa828e2b8ad817f7ddeccb7775bef36c1e75dba0d87a103ee6"
+    },
+    {
+      "file": "csharp/EventPipeline.csproj",
+      "source": "campaigns/medium-stable-v1.1-20261022/outputs/csharp-05/EventPipeline.csproj",
+      "sha256": "f309e16010baedcd352d21f4cc8caa5b1f0c3af30b861aa369291dd64c70e1cd"
+    },
+    {
+      "file": "csharp/Pipeline.cs",
+      "source": "campaigns/medium-stable-v1.1-20261022/outputs/csharp-05/Pipeline.cs",
+      "sha256": "a538f3dad3d9022aeda794b4d53f93a087cd10505387c4459b44395e9e06812b"
+    },
+    {
+      "file": "csharp/Program.cs",
+      "source": "campaigns/medium-stable-v1.1-20261022/outputs/csharp-05/Program.cs",
+      "sha256": "4c19abd2a0c89020469228730ca39d918c9053e5d87f394b08db848bddf96955"
+    },
+    {
+      "file": "csharp/global.json",
+      "source": "campaigns/medium-stable-v1.1-20261022/outputs/csharp-05/global.json",
+      "sha256": "ea50bdf4b6edf815598f9abbfbeba7b519c96f220989f389006500d63962c9ac"
+    },
+    {
+      "file": "csharp/packages.lock.json",
+      "source": "campaigns/medium-stable-v1.1-20261022/outputs/csharp-05/packages.lock.json",
+      "sha256": "a4364d81a6de2707d66fbced18fbbc926c882ab96e1d1aebbb17e871285b9d75"
+    },
+    {
+      "file": "csharp/tests/EventPipeline.Tests.csproj",
+      "source": "campaigns/medium-stable-v1.1-20261022/outputs/csharp-05/tests/EventPipeline.Tests.csproj",
+      "sha256": "bad9bfd181fe35970557a2a55eb5c765d9c51bff6ff6fb8c425a7aebb186f327"
+    },
+    {
+      "file": "csharp/tests/Program.cs",
+      "source": "campaigns/medium-stable-v1.1-20261022/outputs/csharp-05/tests/Program.cs",
+      "sha256": "01340fa427b9c84b27c19e7d0f217f1d84c4007ca321618b9ac72d06b88a5e3d"
+    },
+    {
+      "file": "csharp/tests/packages.lock.json",
+      "source": "campaigns/medium-stable-v1.1-20261022/outputs/csharp-05/tests/packages.lock.json",
+      "sha256": "e72c463a52acf2926d4513cc7838d3a6f9116295c9a5c82666f634292d77b06b"
+    },
+    {
+      "file": "go/go.mod",
+      "source": "campaigns/medium-stable-v1.1-20261022/outputs/go-02/go.mod",
+      "sha256": "90d5a8ef56a9ccf6cd37338fa827236a5083a361205e71123ac6f9af8760db3f"
+    },
+    {
+      "file": "go/main.go",
+      "source": "campaigns/medium-stable-v1.1-20261022/outputs/go-02/main.go",
+      "sha256": "53d2fae31b0f0aaf557bc81d864d2011be21a731d390f810889b5da99c6ef2e2"
+    },
+    {
+      "file": "go/model.go",
+      "source": "campaigns/medium-stable-v1.1-20261022/outputs/go-02/model.go",
+      "sha256": "2a027cc0fcde04dc69a34fd0c8677b9f2eaf31abdc71808774e038503f3da37c"
+    },
+    {
+      "file": "go/pipeline.go",
+      "source": "campaigns/medium-stable-v1.1-20261022/outputs/go-02/pipeline.go",
+      "sha256": "9a80fc86cb17b7bfa13096a9bdd036c6e1e3cd54d3982fe797811227b26fcaf3"
+    },
+    {
+      "file": "go/pipeline_test.go",
+      "source": "campaigns/medium-stable-v1.1-20261022/outputs/go-02/pipeline_test.go",
+      "sha256": "a4896a7b314a2fa9ee4a2e4afe08504162376be4e269226d2e71ad76acfa8db5"
+    },
+    {
+      "file": "go/signal_linux_test.go",
+      "source": "campaigns/medium-stable-v1.1-20261022/outputs/go-02/signal_linux_test.go",
+      "sha256": "42cdb184f33e101cebf975b114fef131f220fa64eb79571599334e3e1f1cd1dd"
+    },
+    {
+      "file": "rust/Cargo.lock",
+      "source": "campaigns/medium-stable-v1.1-20261022/outputs/rust-04/Cargo.lock",
+      "sha256": "76ee9d95a961bbe3e46b2e3f48936dd7a195e504a71f670facd05a0c4462701a"
+    },
+    {
+      "file": "rust/Cargo.toml",
+      "source": "campaigns/medium-stable-v1.1-20261022/outputs/rust-04/Cargo.toml",
+      "sha256": "a1bd50c508f98b0d5907ad6f8835d48d0e51dc047c959855fb810565290bdd65"
+    },
+    {
+      "file": "rust/src/lib.rs",
+      "source": "campaigns/medium-stable-v1.1-20261022/outputs/rust-04/src/lib.rs",
+      "sha256": "c8081b047e3f052b94d7f2d7968a80e5a33661bb2d418a5c7ae7ba4c42ff479d"
+    },
+    {
+      "file": "rust/src/main.rs",
+      "source": "campaigns/medium-stable-v1.1-20261022/outputs/rust-04/src/main.rs",
+      "sha256": "11c54c2d14a940f8197898253f1cd1333a87b6ec706bbfd210035c48134d67c1"
+    },
+    {
+      "file": "rust/src/tests.rs",
+      "source": "campaigns/medium-stable-v1.1-20261022/outputs/rust-04/src/tests.rs",
+      "sha256": "2e24b17d045dbf1c8b768b9f262bf73390b81edfbdd80871e001d9e79304a917"
+    },
+    {
+      "file": "receiver/MediumReceiver.csproj",
+      "source": "receiver/MediumReceiver.csproj",
+      "sourceSha256": "1d129e1cb495d6ce02d993f2ce6a1c27ef6a33f19b12e1754ca896efd530bddb",
+      "sha256": "1d129e1cb495d6ce02d993f2ce6a1c27ef6a33f19b12e1754ca896efd530bddb"
+    },
+    {
+      "file": "receiver/Program.cs",
+      "source": "receiver/Program.cs",
+      "sourceSha256": "d3f065b8a6b1c5d6ce4ff28e7a241e7bd2fa8dd2f6a7f889e6bb3020fdad1f66",
+      "sha256": "d3f065b8a6b1c5d6ce4ff28e7a241e7bd2fa8dd2f6a7f889e6bb3020fdad1f66"
+    },
+    {
+      "file": "receiver/ReceiverHost.cs",
+      "source": "receiver/ReceiverHost.cs",
+      "sourceSha256": "e29e480820fbcc7d987836cd90e91d8615a163343f8f4fab2ecbf7fddd4c6325",
+      "sha256": "e29e480820fbcc7d987836cd90e91d8615a163343f8f4fab2ecbf7fddd4c6325"
+    },
+    {
+      "file": "launch_native.py",
+      "source": "operator/launch_native.py",
+      "sourceSha256": "967a39973170edf40ee5214b43e7c87e03684a7e90b785150b2bc25eced0c66d",
+      "sha256": "0c46afb39b24a8516a4aa8b1a2e820fca536d928714a945eff9d12daa1da8ad0"
+    },
+    {
+      "file": "load/launch_load.py",
+      "source": "operator/launch_load.py",
+      "sourceSha256": "ffb3da9b62f1942128cfc027d17fce60f250e2f14cb2defab79ec3f1bc7f8a39",
+      "sha256": "ffb3da9b62f1942128cfc027d17fce60f250e2f14cb2defab79ec3f1bc7f8a39"
+    },
+    {
+      "file": "load/launch_crank_k6.py",
+      "source": "operator/launch_crank_k6.py",
+      "sourceSha256": "8825e9bcb66d0f36ec355466a1cd25c067c44a4f4be88450f906c526f758791e",
+      "sha256": "8825e9bcb66d0f36ec355466a1cd25c067c44a4f4be88450f906c526f758791e"
+    },
+    {
+      "file": "load/events.mjs",
+      "source": "integration/events.mjs",
+      "sourceSha256": "2fd66f16112b275f084c6aec53b55b8b1031a0c48caac0a3fb8c5eba23212a77",
+      "sha256": "2fd66f16112b275f084c6aec53b55b8b1031a0c48caac0a3fb8c5eba23212a77"
+    },
+    {
+      "file": "load/load.js",
+      "source": "integration/load.js",
+      "sourceSha256": "cbeb8ae66629a1390c9d347ac1ead4571688870a286281a9f02f987706f2c31a",
+      "sha256": "cbeb8ae66629a1390c9d347ac1ead4571688870a286281a9f02f987706f2c31a"
+    }
+  ],
+  "derived": [
+    {
+      "file": "apps.json",
+      "source": "operator/apps.json",
+      "sourceSha256": "4d8b9a5701a5b87ece1cdc0c50182df93eb262ee2ec07b1bb82fe9b31ef94b79",
+      "change": "Keep only Go02 and Rust04 launcher entries."
+    },
+    {
+      "file": "csharp/tests/fixtures.json",
+      "source": "fixtures-v1.1.json",
+      "sourceSha256": "b9ad1d77b34f59435fe0a84d8f41809cde4fc6530207581941f96e20924f6dc5",
+      "change": "Project validEvents/malformedEvents input and expected data only."
+    }
+  ]
+}

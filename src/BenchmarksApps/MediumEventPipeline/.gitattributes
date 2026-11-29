@@ -1,0 +1,5 @@
+* text eol=lf
+csharp/** -text whitespace=cr-at-eol
+go/** -text whitespace=cr-at-eol
+rust/** -text whitespace=cr-at-eol
+receiver/** -text whitespace=cr-at-eol

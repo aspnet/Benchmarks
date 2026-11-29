@@ -1,0 +1,14 @@
+{
+  "go-02": {
+    "arguments": ["--listen", "{address}", "--sink", "{sink}", "--run-id", "{run}", "--profile", "production"]
+  },
+  "rust-04": {
+    "binary": "medium-event-pipeline-rust04",
+    "environment": {
+      "LISTEN_ADDR": "{address}",
+      "SINK_URL": "{sink}",
+      "RUN_IDENTIFIER": "{run}",
+      "PROFILE": "production"
+    }
+  }
+}
