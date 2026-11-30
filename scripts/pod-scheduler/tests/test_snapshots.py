@@ -39,25 +39,27 @@ class TestSnapshots(unittest.TestCase):
             "proxies", "proxies-custom", "grpc", "httpclient", "signalr",
             "sslstream", "websocket", "efcore", "gc", "build-perf", "crossgen2",
         ]
-        selector = re.compile(
-            r"--([a-z]+)\.framework\s+(net\d+\.\d+)"
-            r"(?:\s+--\1\.channel\s+(\w+))?"
-        )
+        framework_selector = re.compile(r"--([a-z]+)\.framework\s+(net\d+\.\d+)")
+        channel_selector = re.compile(r"--([a-z]+)\.channel\b")
         for template in templates:
             with self.subTest(template=template):
                 with open(os.path.join(_BUILD, f"{template}-scenarios.yml"),
                           encoding="utf-8") as f:
                     current_roles = [
-                        role
+                        (role, framework, channel_selector.findall(line))
                         for line in f
                         if not (template == "proxies" and "--property proxy=yarp-net80" in line)
-                        for role in selector.findall(line)
+                        for role, framework in framework_selector.findall(line)
                     ]
                 self.assertTrue(current_roles, "current cohort has no managed roles")
-                for role, framework, channel in current_roles:
+                for role, framework, channel_roles in current_roles:
                     self.assertEqual(
-                        (framework, channel), ("net12.0", ""),
-                        f"{template}: {role} must use the intended version/channel policy",
+                        framework, "net12.0",
+                        f"{template}: {role} must use the intended framework",
+                    )
+                    self.assertNotIn(
+                        role, channel_roles,
+                        f"{template}: {role} must omit the channel and use the agent default",
                     )
 
     def test_each_config_produces_committed_yaml(self):

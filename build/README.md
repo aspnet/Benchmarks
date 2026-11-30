@@ -70,7 +70,11 @@ Crank resolves a coherent .NET 12 daily SDK, runtime, and ASP.NET Core set;
 `latest` is scoped to the selected framework, not a floating major-version alias.
 Crank itself continues to run on .NET 10.
 
-Versioned baselines, Mono, dedicated Blazor/WASM and NativeAOT templates, the
+Standard, Orchard, and database baselines each select only .NET 11; the previous
+.NET 8/9 baselines are retired and .NET 10 is superseded by .NET 11 without
+duplicating the existing .NET 11 entries.
+
+Mono, dedicated Blazor/WASM and NativeAOT templates, the
 `yarp-net80` comparison, and fixed Docker/container/Minimal Todo versions are
 unchanged. EF Core's CI template overrides the shared job's framework without
 changing other consumers of that job. PR-benchmark defaults and Medium are

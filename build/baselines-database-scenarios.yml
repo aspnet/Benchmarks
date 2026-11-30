@@ -22,15 +22,6 @@ parameters:
   type: object
   default: 
   
-  - displayName: "8.0"
-    arguments: --application.framework net8.0 --property framework=net8.0
-
-  - displayName: "9.0"
-    arguments: --application.framework net9.0 --property framework=net9.0
-
-  - displayName: "10.0"
-    arguments: --application.framework net10.0 --property framework=net10.0
-
   - displayName: "11.0"
     arguments: --application.framework net11.0 --property framework=net11.0
 
