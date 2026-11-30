@@ -1,8 +1,8 @@
-﻿FROM mcr.microsoft.com/dotnet/sdk:8.0 AS build-job
+﻿FROM mcr.microsoft.com/dotnet/sdk:10.0 AS build-job
 
 # Install dotnet tools
-RUN dotnet tool install --framework net8.0 -g Microsoft.Crank.AzureDevOpsWorker --version "0.2.0-*"
-RUN dotnet tool install --framework net8.0 -g Microsoft.Crank.Controller --version "0.2.0-*"
+RUN dotnet tool install --framework net10.0 -g Microsoft.Crank.AzureDevOpsWorker --version "0.2.0-*"
+RUN dotnet tool install --framework net10.0 -g Microsoft.Crank.Controller --version "0.2.0-*"
 
 ENV PATH="${PATH}:/root/.dotnet/tools"
 
