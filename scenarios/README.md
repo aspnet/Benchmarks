@@ -54,8 +54,9 @@ Dockerfile scenarios with separate operator topology profiles.
 ## Medium event pipeline
 
 The [Medium event pipeline package](medium-event-pipeline/README.md) contains
-the selected C#05, Go02 and Rust04 representatives, an external receiver and
-fixed-arrival k6 scenarios for 1-CPU and 2-CPU application quotas.
+exploratory C#04 and Go02 candidates (not admitted representatives), an
+external receiver and fixed-arrival k6 scenarios for 1-CPU and 2-CPU
+application quotas.
 
 ## Plaintext benchmarks
 

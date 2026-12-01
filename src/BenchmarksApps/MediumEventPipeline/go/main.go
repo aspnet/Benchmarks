@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"flag"
 	"fmt"
 	"io"
@@ -23,6 +24,39 @@ func respond(w http.ResponseWriter, status int, body any) {
 	}
 }
 
+type bodyDeadlineError struct {
+	err error
+}
+
+func (e bodyDeadlineError) Error() string { return "request body deadline: " + e.err.Error() }
+func (e bodyDeadlineError) Unwrap() error { return e.err }
+
+func (p *pipeline) readBody(w http.ResponseWriter, r *http.Request, timeout time.Duration) ([]byte, error) {
+	controller := http.NewResponseController(w)
+	if err := controller.SetReadDeadline(time.Now().Add(timeout)); err != nil {
+		return nil, bodyDeadlineError{err}
+	}
+	p.mu.Lock()
+	p.expiredLocked()
+	if p.draining {
+		if err := controller.SetReadDeadline(time.Now()); err != nil {
+			p.intakeInterruptErr = errors.Join(p.intakeInterruptErr, fmt.Errorf("interrupt request body: %w", err))
+		}
+	} else {
+		p.intakeReads[controller] = struct{}{}
+	}
+	p.mu.Unlock()
+	data, readErr := io.ReadAll(io.LimitReader(r.Body, maxBody+1))
+	p.mu.Lock()
+	delete(p.intakeReads, controller)
+	resetErr := controller.SetReadDeadline(time.Time{})
+	p.mu.Unlock()
+	if err := resetErr; err != nil {
+		return data, errors.Join(readErr, bodyDeadlineError{err})
+	}
+	return data, readErr
+}
+
 func rejectUnread(w http.ResponseWriter, status int) {
 	// HTTP/1.1 net/http normally drains unread request bytes before responding.
 	// Rejected unfinished bodies must not delay the capacity response. Only
@@ -36,6 +70,7 @@ func rejectUnread(w http.ResponseWriter, status int) {
 
 func (p *pipeline) events(w http.ResponseWriter, r *http.Request) {
 	p.mu.Lock()
+	p.expiredLocked()
 	p.s.Received++
 	if p.draining {
 		p.s.DrainRejected++
@@ -53,6 +88,7 @@ func (p *pipeline) events(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	p.s.ActiveIntake++
+	bodyTimeout := p.cfg.bodyReadTimeout
 	p.notifyLocked()
 	p.mu.Unlock()
 
@@ -60,7 +96,7 @@ func (p *pipeline) events(w http.ResponseWriter, r *http.Request) {
 	var err error
 	tooLarge := r.ContentLength > maxBody
 	if !tooLarge {
-		data, err = io.ReadAll(io.LimitReader(r.Body, maxBody+1))
+		data, err = p.readBody(w, r, bodyTimeout)
 		tooLarge = len(data) > maxBody
 	}
 	var e event
@@ -68,9 +104,12 @@ func (p *pipeline) events(w http.ResponseWriter, r *http.Request) {
 		e, err = decodeEvent(data, p.lookup)
 	}
 	p.mu.Lock()
+	p.expiredLocked()
 	p.s.ActiveIntake--
 	status := http.StatusAccepted
 	var response any
+	var deadlineErr bodyDeadlineError
+	var networkErr net.Error
 	switch {
 	case p.draining:
 		p.s.DrainRejected++
@@ -78,6 +117,12 @@ func (p *pipeline) events(w http.ResponseWriter, r *http.Request) {
 	case tooLarge:
 		p.s.PayloadTooLarge++
 		status = http.StatusRequestEntityTooLarge
+	case errors.As(err, &deadlineErr):
+		fmt.Fprintln(os.Stderr, deadlineErr)
+		status = http.StatusInternalServerError
+	case errors.As(err, &networkErr) && networkErr.Timeout():
+		p.s.Invalid++
+		status = http.StatusRequestTimeout
 	case err != nil:
 		p.s.Invalid++
 		status = http.StatusBadRequest
@@ -97,7 +142,8 @@ func (p *pipeline) events(w http.ResponseWriter, r *http.Request) {
 	if status == http.StatusTooManyRequests {
 		w.Header().Set("Retry-After", "1")
 	}
-	if tooLarge || status == http.StatusServiceUnavailable {
+	if tooLarge || status == http.StatusServiceUnavailable ||
+		status == http.StatusRequestTimeout || status == http.StatusInternalServerError {
 		rejectUnread(w, status)
 		return
 	}
@@ -126,6 +172,7 @@ func (p *pipeline) handler() http.Handler {
 			return
 		}
 		p.mu.Lock()
+		p.expiredLocked()
 		ready := p.healthy
 		p.mu.Unlock()
 		if ready {
@@ -186,7 +233,6 @@ func run() int {
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), cfg.drain)
 	defer cancel()
-	p.beginDrain()
 	p.drain(ctx)
 	if err := server.Shutdown(ctx); err != nil {
 		_ = server.Close()
@@ -197,6 +243,13 @@ func run() int {
 	connections.Wait()
 	final := p.snapshot()
 	_ = json.NewEncoder(os.Stdout).Encode(final)
+	p.mu.Lock()
+	intakeInterruptErr := p.intakeInterruptErr
+	p.mu.Unlock()
+	if intakeInterruptErr != nil {
+		fmt.Fprintln(os.Stderr, intakeInterruptErr)
+		return 1
+	}
 	if final.DrainDropped > 0 {
 		fmt.Fprintln(os.Stderr, "incomplete drain: events were dropped")
 		return 2

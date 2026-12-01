@@ -15,17 +15,17 @@ const maxBody = 16384
 
 type profile struct {
 	intake, queue, workers, dedup, records, bytes, senders, ready int
-	flush, timeout, drain                                    time.Duration
+	flush, timeout, drain, bodyReadTimeout                        time.Duration
 }
 
 func selectProfile(name string) (profile, error) {
 	switch name {
 	case "production":
 		return profile{256, 10000, 4, 50000, 500, 262144, 4, 8,
-			2 * time.Second, 5 * time.Second, 10 * time.Second}, nil
+			2 * time.Second, 5 * time.Second, 10 * time.Second, 15 * time.Second}, nil
 	case "fixture":
 		return profile{2, 4, 1, 3, 2, 262144, 1, 2,
-			200 * time.Millisecond, 500 * time.Millisecond, 500 * time.Millisecond}, nil
+			200 * time.Millisecond, 500 * time.Millisecond, 500 * time.Millisecond, 15 * time.Second}, nil
 	default:
 		return profile{}, errors.New("profile must be production or fixture")
 	}
@@ -140,7 +140,7 @@ func validUUID(s string) bool {
 
 func utcTimestamp(s string) bool {
 	// Go's parser also accepts commas and one-digit hours; RFC3339 does not.
-	if len(s) < 20 || s[4] != '-' || s[7] != '-' || s[10] != 'T' ||
+	if len(s) < 20 || s[4] != '-' || s[7] != '-' || (s[10] != 'T' && s[10] != 't') ||
 		s[13] != ':' || s[16] != ':' || s[len(s)-1] != 'Z' {
 		return false
 	}
@@ -158,6 +158,9 @@ func utcTimestamp(s string) bool {
 				return false
 			}
 		}
+	}
+	if s[10] == 't' {
+		s = s[:10] + "T" + s[11:]
 	}
 	_, err := time.Parse(time.RFC3339Nano, s)
 	return err == nil

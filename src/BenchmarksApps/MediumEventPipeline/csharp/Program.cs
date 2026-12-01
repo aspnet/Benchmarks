@@ -1,164 +1,145 @@
 using System.Buffers;
-using System.Net;
 using System.Text.Json;
-using EventPipeline;
-using Microsoft.AspNetCore.Server.Kestrel.Core;
 
-internal static class Program
+namespace MediumPipeline;
+
+public static class Program
 {
-    public static async Task<int> Main(string[] args)
+    public static Task<int> Main(string[] args) => RunAsync(PipelineApplication.Build(args));
+
+    public static async Task<int> RunAsync(WebApplication app)
     {
-        await using var app = PipelineApplication.Build(args);
         var pipeline = app.Services.GetRequiredService<Pipeline>();
         await app.RunAsync();
-        return pipeline.CleanDrain ? 0 : 2;
+        return pipeline.Snapshot().DrainDropped > 0 ? 2 : 0;
     }
 }
 
-namespace EventPipeline
+public static class PipelineApplication
 {
-    internal static class PipelineApplication
+    public static WebApplication Build(string[] args, Task? correctnessOnlyWorkerGate = null)
     {
-        public static WebApplication Build(string[] args, WorkerTestBarrier? testBarrier = null)
-        {
-            var builder = WebApplication.CreateSlimBuilder(new WebApplicationOptions
-            {
-                Args = args,
-                ApplicationName = typeof(PipelineApplication).Assembly.GetName().Name
-            });
-            var settings = Settings.Load(builder.Configuration);
-            if (testBarrier is not null && settings.Profile != Profile.Small)
-                throw new ArgumentException("The correctness-only worker barrier requires the small profile.");
+        var builder = WebApplication.CreateSlimBuilder(args);
+        builder.Logging.ClearProviders();
+        builder.Logging.AddSimpleConsole();
+        builder.Logging.SetMinimumLevel(LogLevel.Warning);
+        builder.WebHost.ConfigureKestrel(options => options.Limits.MaxRequestBodySize = null);
+        var settings = Settings.Load(builder.Configuration);
+        builder.Services.Configure<HostOptions>(options =>
+            options.ShutdownTimeout = TimeSpan.FromMilliseconds(settings.Profile.DrainTimeoutMs));
+        builder.Services.AddSingleton(settings);
+        builder.Services.AddSingleton(_ => new Pipeline(settings, correctnessOnlyWorkerGate));
+        builder.Services.AddHostedService(provider => provider.GetRequiredService<Pipeline>());
+        var app = builder.Build();
+        var pipeline = app.Services.GetRequiredService<Pipeline>();
+        app.Lifetime.ApplicationStarted.Register(pipeline.ListenerStarted);
+        app.Lifetime.ApplicationStopping.Register(pipeline.BeginDrain);
+        app.MapGet("/healthz", () => Results.StatusCode(pipeline.Healthy ? 200 : 503));
+        app.MapGet("/stats", () => Results.Json(pipeline.Snapshot(), Contract.Json));
+        app.MapPost("/events", context => HandleEventAsync(context, pipeline));
+        return app;
+    }
 
-            builder.WebHost.ConfigureKestrel(options =>
-            {
-                options.Limits.MaxRequestBodySize = null;
-                options.ConfigureEndpointDefaults(endpoint => endpoint.Protocols = HttpProtocols.Http1AndHttp2);
-            });
-            builder.Services.AddSingleton(settings);
-            builder.Services.Configure<HostOptions>(options =>
-                options.ShutdownTimeout = TimeSpan.FromMilliseconds(settings.Profile.DrainMs));
-            builder.Services.AddSingleton(services => new Pipeline(settings, testBarrier,
-                services.GetRequiredService<IHostApplicationLifetime>(),
-                services.GetRequiredService<ILogger<Pipeline>>()));
-            builder.Services.AddSingleton<IHostedService>(services => services.GetRequiredService<Pipeline>());
-            var app = builder.Build();
-            var pipeline = app.Services.GetRequiredService<Pipeline>();
-            app.Lifetime.ApplicationStarted.Register(pipeline.SetReady);
-            app.Lifetime.ApplicationStopping.Register(pipeline.BeginDrain);
-            app.MapGet("/healthz", () => pipeline.Ready
-                ? Results.StatusCode(200) : Results.StatusCode(503));
-            app.MapGet("/stats", () => Results.Json(pipeline.Snapshot()));
-            app.MapPost("/events", context => IntakeAsync(context, pipeline));
-            return app;
+    private static async Task HandleEventAsync(HttpContext context, Pipeline pipeline)
+    {
+        var entered = pipeline.Enter();
+        if (entered != IntakeOutcome.Admitted)
+        {
+            await RespondAsync(context, entered, null, "Intake unavailable.", bodyConsumed: context.Request.ContentLength == 0);
+            return;
         }
-
-        private static async Task IntakeAsync(HttpContext context, Pipeline pipeline)
+        var outcome = IntakeOutcome.Invalid;
+        InputEvent? input = null;
+        var reason = "Invalid input.";
+        var consumed = context.Request.ContentLength == 0;
+        try
         {
-            var entry = pipeline.Enter(context);
-            if (entry.Lease is null)
+            if (context.Request.ContentLength > Contract.BodyLimit)
             {
-                await ReplyAsync(context, entry.Outcome, null, true);
-                return;
+                outcome = IntakeOutcome.TooLarge;
+                reason = "Body exceeds 16384 bytes.";
             }
-
-            var lease = entry.Lease;
-            var outcome = IntakeOutcome.Invalid;
-            InputEvent? input = null;
-            string? error = null;
-            var unread = true;
-            byte[]? buffer = null;
-            try
+            else
             {
-                if (context.Request.ContentLength > Validation.MaxBodyBytes)
+                using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(context.RequestAborted, pipeline.DrainStarted);
+                var reader = context.Request.BodyReader;
+                using var cancelRead = cancellation.Token.Register(reader.CancelPendingRead);
+                var buffer = new byte[Contract.BodyLimit + 1];
+                var used = 0;
+                while (used < buffer.Length)
                 {
-                    outcome = pipeline.Resolve(lease, IntakeOutcome.PayloadTooLarge);
+                    var read = await reader.ReadAsync();
+                    if (read.IsCanceled)
+                    {
+                        reader.AdvanceTo(read.Buffer.Start);
+                        throw new OperationCanceledException(cancellation.Token);
+                    }
+                    var count = (int)Math.Min(read.Buffer.Length, buffer.Length - used);
+                    read.Buffer.Slice(0, count).CopyTo(buffer.AsSpan(used));
+                    used += count;
+                    var readToEnd = read.IsCompleted && read.Buffer.Length == count;
+                    var position = read.Buffer.GetPosition(count);
+                    reader.AdvanceTo(position);
+                    if (readToEnd || context.Request.ContentLength == used)
+                    {
+                        consumed = true;
+                        break;
+                    }
+                }
+                if (used > Contract.BodyLimit)
+                {
+                    outcome = IntakeOutcome.TooLarge;
+                    reason = "Body exceeds 16384 bytes.";
                 }
                 else
                 {
-                    buffer = ArrayPool<byte>.Shared.Rent(Validation.MaxBodyBytes + 1);
-                    var reader = context.Request.BodyReader;
-                    using var onDrain = pipeline.IntakeStopping.Register(reader.CancelPendingRead);
-                    var count = 0;
-                    while (count <= Validation.MaxBodyBytes)
-                    {
-                        var result = await reader.ReadAsync(context.RequestAborted);
-                        var data = result.Buffer;
-                        var consumed = data.Start;
-                        var complete = false;
-                        try
-                        {
-                            if (result.IsCanceled || pipeline.IntakeStopping.IsCancellationRequested)
-                                throw new OperationCanceledException("Intake is draining.");
-                            var take = (int)Math.Min(data.Length, Validation.MaxBodyBytes + 1 - count);
-                            data.Slice(0, take).CopyTo(buffer.AsSpan(count));
-                            consumed = data.GetPosition(take);
-                            count += take;
-                            complete = result.IsCompleted && take == data.Length;
-                        }
-                        finally
-                        {
-                            // Every successful PipeReader read, including cancellation, is advanced.
-                            reader.AdvanceTo(consumed);
-                        }
-                        if (!complete)
-                            continue;
-                        unread = false;
-                        break;
-                    }
-                    if (count > Validation.MaxBodyBytes)
-                        outcome = pipeline.Resolve(lease, IntakeOutcome.PayloadTooLarge);
-                    else if (!Validation.TryParse(buffer.AsMemory(0, count), out input, out error))
-                        outcome = pipeline.Resolve(lease, IntakeOutcome.Invalid);
-                    else
-                        outcome = pipeline.Resolve(lease, IntakeOutcome.Admitted, input);
+                    input = Contract.Parse(buffer.AsMemory(0, used));
+                    outcome = IntakeOutcome.Admitted;
                 }
             }
-            catch (Exception e) when (e is OperationCanceledException or IOException or Microsoft.AspNetCore.Http.BadHttpRequestException)
-            {
-                error = "Incomplete or unreadable JSON body.";
-                outcome = pipeline.Resolve(lease, IntakeOutcome.Invalid);
-            }
-            finally
-            {
-                if (buffer is not null)
-                    ArrayPool<byte>.Shared.Return(buffer);
-                pipeline.ResolveIfUnfinished(lease);
-            }
-            await ReplyAsync(context, outcome, input?.EventId, unread, error);
         }
-
-        private static async Task ReplyAsync(HttpContext context, IntakeOutcome outcome,
-            string? eventId, bool unread, string? reason = null)
+        catch (Exception exception) when (exception is JsonException or FormatException)
         {
-            var (status, body) = outcome switch
-            {
-                IntakeOutcome.Admitted => (202, JsonSerializer.SerializeToUtf8Bytes(new { eventId })),
-                IntakeOutcome.PayloadTooLarge => (413, JsonSerializer.SerializeToUtf8Bytes(
-                    new { error = "Body exceeds 16384 bytes." })),
-                IntakeOutcome.CapacityIntake or IntakeOutcome.CapacityQueue => (429,
-                    JsonSerializer.SerializeToUtf8Bytes(new { error = "Capacity exhausted." })),
-                IntakeOutcome.DrainRejected => (503, JsonSerializer.SerializeToUtf8Bytes(new { error = "Draining." })),
-                _ => (400, JsonSerializer.SerializeToUtf8Bytes(new { error = reason ?? "Invalid event." }))
-            };
-            context.Response.StatusCode = status;
-            context.Response.ContentType = "application/json";
-            context.Response.ContentLength = body.Length;
-            if (status == 429)
-                context.Response.Headers.RetryAfter = "1";
-            // Do not let HTTP/1.1's unread-body drain delay an early rejection.
-            // Fully read requests, including queue rejections, retain normal keep-alive.
-            if (unread && context.Request.Protocol == "HTTP/1.1")
-                context.Response.Headers.Connection = "close";
-            try
-            {
-                await context.Response.Body.WriteAsync(body, context.RequestAborted);
-                await context.Response.CompleteAsync();
-            }
-            catch (Exception e) when (e is IOException or OperationCanceledException)
-            {
-                // The request already has exactly one accounting outcome.
-            }
+            reason = exception is FormatException ? exception.Message : "Malformed JSON.";
         }
+        catch (Exception exception) when (exception is IOException or OperationCanceledException or BadHttpRequestException)
+        {
+            reason = "Incomplete or cancelled request body.";
+        }
+        finally
+        {
+            outcome = pipeline.FinishIntake(outcome, input);
+        }
+        await RespondAsync(context, outcome, input, reason, consumed);
+    }
+
+    private static async Task RespondAsync(HttpContext context, IntakeOutcome outcome, InputEvent? input,
+        string reason, bool bodyConsumed)
+    {
+        context.Response.StatusCode = outcome switch
+        {
+            IntakeOutcome.Admitted => 202,
+            IntakeOutcome.Invalid => 400,
+            IntakeOutcome.TooLarge => 413,
+            IntakeOutcome.Draining => 503,
+            _ => 429
+        };
+        if (context.Response.StatusCode == 429) context.Response.Headers.RetryAfter = "1";
+        // Closing only early-rejected, unread HTTP/1.x bodies avoids waiting for a body drain.
+        // Accepted and fully consumed requests retain ordinary persistent connections.
+        if (!bodyConsumed && context.Request.Protocol.StartsWith("HTTP/1.", StringComparison.Ordinal))
+            context.Response.Headers.Connection = "close";
+        var bytes = outcome == IntakeOutcome.Admitted
+            ? JsonSerializer.SerializeToUtf8Bytes(new { eventId = input!.EventId }, Contract.Json)
+            : JsonSerializer.SerializeToUtf8Bytes(new { error = reason }, Contract.Json);
+        context.Response.ContentType = "application/json";
+        context.Response.ContentLength = bytes.Length;
+        try
+        {
+            await context.Response.Body.WriteAsync(bytes);
+            await context.Response.Body.FlushAsync();
+            await context.Response.CompleteAsync();
+        }
+        catch (Exception exception) when (exception is IOException or OperationCanceledException) { }
     }
 }

@@ -1,427 +1,333 @@
+using System.Buffers;
 using System.Diagnostics;
 using System.Globalization;
 using System.Net;
 using System.Net.Http.Headers;
 using System.Text.Json;
+using System.Threading.Channels;
 
-namespace EventPipeline;
+namespace MediumPipeline;
 
-internal enum IntakeOutcome { Invalid, PayloadTooLarge, CapacityIntake, CapacityQueue, DrainRejected, Admitted }
-internal sealed class IntakeLease(HttpContext context)
+public sealed class Pipeline : IHostedService, IDisposable
 {
-    public HttpContext Context { get; } = context;
-    public bool Finished { get; set; }
-}
+    private readonly object sync = new();
+    private readonly Settings settings;
+    private readonly Profile profile;
+    private readonly Stats stats = new();
+    private readonly SemaphoreSlim intake;
+    private readonly Channel<QueuedEvent> queue;
+    private readonly Channel<Batch> ready;
+    private readonly HashSet<string> reserved = new(StringComparer.Ordinal);
+    private readonly Queue<string> reservationOrder = new();
+    private readonly CancellationTokenSource abort = new();
+    private readonly CancellationTokenSource drainStarted = new();
+    private readonly TaskCompletionSource intakeIdle = new(TaskCreationOptions.RunContinuationsAsynchronously);
+    private readonly HttpClient client;
+    private readonly Task? correctnessOnlyWorkerGate;
+    private readonly int envelopeBytes;
+    private Task completion = Task.CompletedTask;
+    private Task? drainTask;
+    private bool draining;
+    private bool forced;
+    private bool healthy;
+    private bool finalLogged;
+    private long batchSequence;
 
-// Only supplied directly by the friend test assembly; no configuration key or HTTP control exists.
-internal sealed class WorkerTestBarrier(int workers)
-{
-    private int _arrived;
-    private readonly TaskCompletionSource _arrivals = new(TaskCreationOptions.RunContinuationsAsynchronously);
-    private readonly TaskCompletionSource _release = new(TaskCreationOptions.RunContinuationsAsynchronously);
-    public Task AllArrived => _arrivals.Task;
-    public void Release() => _release.TrySetResult();
-    public async Task WaitAsync(CancellationToken cancellation)
+    public Pipeline(Settings settings, Task? correctnessOnlyWorkerGate = null)
     {
-        if (Interlocked.Increment(ref _arrived) == workers)
-            _arrivals.TrySetResult();
-        await _release.Task.WaitAsync(cancellation);
-    }
-}
-
-internal sealed class Statistics
-{
-    public long Received, ActiveIntake, AdmittedToQueue, Queued, InFlight,
-        PendingBatch, PendingBatchEvents, Sending, SendingEvents, Invalid,
-        PayloadTooLarge, Duplicate, CapacityRejectedIntake, CapacityRejectedQueue,
-        DrainRejected, Batched, SinkAcknowledged, SinkFailed, DrainDropped;
-    public readonly long[] Histogram = new long[10];
-    public static readonly int[] Thresholds = [10, 25, 50, 100, 250, 500, 1000, 2500, 5000];
-
-    public void Acknowledge(IReadOnlyList<BatchRecord> records, long completedAt)
-    {
-        SinkAcknowledged += records.Count;
-        foreach (var record in records)
+        this.settings = settings;
+        profile = settings.Profile;
+        if (correctnessOnlyWorkerGate != null && profile != Profile.Fixture)
+            throw new ArgumentException("The correctness-only worker gate requires the fixture profile.");
+        this.correctnessOnlyWorkerGate = correctnessOnlyWorkerGate;
+        intake = new(profile.Intake, profile.Intake);
+        queue = Channel.CreateBounded<QueuedEvent>(new BoundedChannelOptions(profile.Queue)
         {
-            var ms = Stopwatch.GetElapsedTime(record.InsertedAt, completedAt).TotalMilliseconds;
-            for (var i = 0; i < Thresholds.Length; i++)
-                if (ms <= Thresholds[i])
-                    Histogram[i]++;
-            if (ms > 5000)
-                Histogram[9]++;
-        }
-    }
-
-    public Dictionary<string, object> Snapshot()
-    {
-        var histogram = new Dictionary<string, long>(10);
-        for (var i = 0; i < Thresholds.Length; i++)
-            histogram[Thresholds[i].ToString(CultureInfo.InvariantCulture)] = Histogram[i];
-        histogram["overflow"] = Histogram[9];
-        return new Dictionary<string, object>(20)
+            FullMode = BoundedChannelFullMode.Wait, AllowSynchronousContinuations = false
+        });
+        ready = Channel.CreateBounded<Batch>(new BoundedChannelOptions(profile.ReadyBatches)
         {
-            ["received"] = Received, ["activeIntake"] = ActiveIntake,
-            ["admittedToQueue"] = AdmittedToQueue, ["queued"] = Queued,
-            ["inFlight"] = InFlight, ["pendingBatch"] = PendingBatch,
-            ["pendingBatchEvents"] = PendingBatchEvents, ["sending"] = Sending,
-            ["sendingEvents"] = SendingEvents, ["invalid"] = Invalid,
-            ["payloadTooLarge"] = PayloadTooLarge, ["duplicate"] = Duplicate,
-            ["capacityRejectedIntake"] = CapacityRejectedIntake,
-            ["capacityRejectedQueue"] = CapacityRejectedQueue, ["drainRejected"] = DrainRejected,
-            ["batched"] = Batched, ["sinkAcknowledged"] = SinkAcknowledged,
-            ["sinkFailed"] = SinkFailed, ["drainDropped"] = DrainDropped,
-            ["latencyHistogramMs"] = histogram
-        };
-    }
-}
-
-internal sealed class Pipeline : IHostedLifecycleService, IDisposable
-{
-    private readonly object _gate = new();
-    private readonly Settings _settings;
-    private readonly WorkerTestBarrier? _testBarrier;
-    private readonly IHostApplicationLifetime _lifetime;
-    private readonly ILogger<Pipeline> _logger;
-    private readonly Statistics _stats = new();
-    private readonly SemaphoreSlim _intake;
-    private readonly HashSet<IntakeLease> _leases = [];
-    private readonly Queue<QueuedEvent> _queue = new();
-    private readonly Queue<Batch> _ready = new();
-    private readonly HashSet<string> _ids = new(StringComparer.Ordinal);
-    private readonly Queue<string> _fifo = new();
-    private readonly CancellationTokenSource _abort = new();
-    private readonly CancellationTokenSource _intakeStopping = new();
-    private readonly HttpClient _client;
-    private TaskCompletionSource _changed = NewSignal();
-    private Task? _drainTask;
-    private Task[] _tasks = [];
-    private bool _readyFlag, _draining, _ended, _faulted;
-    private long _batchCounter, _drainStartedAt;
-    private int _workersRemaining, _sendersRemaining;
-    private int _disposed;
-    public bool CleanDrain { get; private set; }
-
-    public Pipeline(Settings settings, WorkerTestBarrier? testBarrier,
-        IHostApplicationLifetime lifetime, ILogger<Pipeline> logger)
-    {
-        _settings = settings;
-        _testBarrier = testBarrier;
-        _lifetime = lifetime;
-        _logger = logger;
-        _intake = new SemaphoreSlim(settings.Profile.Intake, settings.Profile.Intake);
-        _client = new HttpClient(new SocketsHttpHandler
+            FullMode = BoundedChannelFullMode.Wait, AllowSynchronousContinuations = false
+        });
+        client = new(new SocketsHttpHandler
         {
+            MaxConnectionsPerServer = profile.Senders,
             AllowAutoRedirect = false,
-            UseCookies = false,
-            MaxConnectionsPerServer = settings.Profile.Senders,
-            AutomaticDecompression = DecompressionMethods.None
+            UseCookies = false
         }) { Timeout = Timeout.InfiniteTimeSpan };
-        // Force initialization of the immutable lookup before readiness.
-        _ = Validation.Lookup.Count;
+        envelopeBytes = SerializeBatch("r" + settings.RunIdentifier + "-b0000000000",
+            "2000-01-01T00:00:00.000Z", []).Length;
+        if (envelopeBytes + Contract.BodyLimit + 1024 > profile.BatchBytes)
+            throw new ArgumentException("RunIdentifier leaves insufficient room for a maximum-size event in a batch.");
+        _ = Contract.Lookup.Count;
     }
 
-    private static TaskCompletionSource NewSignal() => new(TaskCreationOptions.RunContinuationsAsynchronously);
-    private void Pulse()
-    {
-        var old = _changed;
-        _changed = NewSignal();
-        old.TrySetResult();
-    }
-
-    public CancellationToken IntakeStopping => _intakeStopping.Token;
-    public bool Ready { get { lock (_gate) return _readyFlag && !_draining; } }
-    public void SetReady() { lock (_gate) _readyFlag = true; }
-    public Dictionary<string, object> Snapshot() { lock (_gate) return _stats.Snapshot(); }
-
-    public (IntakeLease? Lease, IntakeOutcome Outcome) Enter(HttpContext context)
-    {
-        lock (_gate)
-        {
-            _stats.Received++;
-            if (_draining)
-            {
-                _stats.DrainRejected++;
-                return (null, IntakeOutcome.DrainRejected);
-            }
-            if (!_intake.Wait(0))
-            {
-                _stats.CapacityRejectedIntake++;
-                return (null, IntakeOutcome.CapacityIntake);
-            }
-            var lease = new IntakeLease(context);
-            _leases.Add(lease);
-            _stats.ActiveIntake++;
-            return (lease, IntakeOutcome.Invalid);
-        }
-    }
-
-    public IntakeOutcome Resolve(IntakeLease lease, IntakeOutcome requested, InputEvent? input = null)
-    {
-        lock (_gate)
-        {
-            if (lease.Finished)
-                return IntakeOutcome.DrainRejected;
-            var result = _draining ? IntakeOutcome.DrainRejected : requested;
-            if (result == IntakeOutcome.Admitted)
-            {
-                if (_queue.Count == _settings.Profile.Queue)
-                    result = IntakeOutcome.CapacityQueue;
-                else
-                {
-                    _queue.Enqueue(new QueuedEvent(input!, Stopwatch.GetTimestamp()));
-                    _stats.AdmittedToQueue++;
-                    _stats.Queued++;
-                }
-            }
-            switch (result)
-            {
-                case IntakeOutcome.Invalid: _stats.Invalid++; break;
-                case IntakeOutcome.PayloadTooLarge: _stats.PayloadTooLarge++; break;
-                case IntakeOutcome.CapacityQueue: _stats.CapacityRejectedQueue++; break;
-                case IntakeOutcome.DrainRejected: _stats.DrainRejected++; break;
-            }
-            lease.Finished = true;
-            _leases.Remove(lease);
-            _stats.ActiveIntake--;
-            _intake.Release();
-            Pulse();
-            return result;
-        }
-    }
-
-    public void ResolveIfUnfinished(IntakeLease lease)
-    {
-        lock (_gate)
-            if (!lease.Finished)
-                Resolve(lease, IntakeOutcome.Invalid);
-    }
+    public CancellationToken DrainStarted => drainStarted.Token;
+    public bool Healthy { get { lock (sync) return healthy && !draining; } }
+    public Stats Snapshot() { lock (sync) return stats.Copy(); }
+    public void ListenerStarted() { lock (sync) healthy = true; }
 
     public Task StartAsync(CancellationToken cancellationToken)
     {
-        _workersRemaining = _settings.Profile.Workers;
-        _sendersRemaining = _settings.Profile.Senders;
-        _tasks = Enumerable.Range(0, _settings.Profile.Workers).Select(_ => WorkerAsync())
-            .Concat(Enumerable.Range(0, _settings.Profile.Senders).Select(_ => SenderAsync())).ToArray();
+        var senders = Enumerable.Range(0, profile.Senders).Select(_ => Task.Run(SenderAsync)).ToArray();
+        var workers = Enumerable.Range(0, profile.Workers).Select(_ => Task.Run(WorkerAsync)).ToArray();
+        completion = FinishProcessingAsync(workers, senders);
         return Task.CompletedTask;
     }
 
-    private async Task WorkerAsync()
+    private async Task FinishProcessingAsync(Task[] workers, Task[] senders)
     {
-        Batch? batch = null;
-        try
+        await Task.WhenAll(workers);
+        ready.Writer.TryComplete();
+        await Task.WhenAll(senders);
+    }
+
+    public IntakeOutcome Enter()
+    {
+        lock (sync)
         {
-            if (_testBarrier is not null)
-                await _testBarrier.WaitAsync(_abort.Token);
-            while (true)
+            stats.Received++;
+            if (draining)
             {
-                QueuedEvent? item = null;
-                Task? wait = null;
-                var flush = false;
-                var waitMs = Timeout.InfiniteTimeSpan;
-                lock (_gate)
-                {
-                    if (_ended)
-                        return;
-                    if (batch is not null)
-                    {
-                        var age = Stopwatch.GetElapsedTime(batch.FirstRecordAt);
-                        flush = _draining || batch.Records.Count == _settings.Profile.BatchRecords ||
-                            age.TotalMilliseconds >= _settings.Profile.FlushMs;
-                        if (!flush)
-                            waitMs = TimeSpan.FromMilliseconds(_settings.Profile.FlushMs) - age;
-                    }
-                    if (!flush)
-                    {
-                        if (_queue.TryDequeue(out item))
-                        {
-                            _stats.Queued--;
-                            _stats.InFlight++;
-                            Pulse();
-                        }
-                        else if (_draining)
-                            return;
-                        else
-                            wait = _changed.Task;
-                    }
-                }
-                if (flush)
-                {
-                    if (!await FlushAsync(batch!))
-                        return;
-                    batch = null;
-                    continue;
-                }
-                if (item is not null)
-                {
-                    lock (_gate)
-                    {
-                        if (_ended)
-                            return;
-                        // Reservation and FIFO eviction are atomic, independently of dequeue order.
-                        if (!_ids.Add(item.Input.EventId))
-                        {
-                            _stats.InFlight--;
-                            _stats.Duplicate++;
-                            Pulse();
-                            continue;
-                        }
-                        _fifo.Enqueue(item.Input.EventId);
-                        if (_fifo.Count > _settings.Profile.Dedup)
-                            _ids.Remove(_fifo.Dequeue());
-                    }
-                    // Losing copies never reach either lookup/enrichment or serialization.
-                    var record = new BatchRecord(JsonSerializer.SerializeToUtf8Bytes(Validation.Enrich(item.Input), Wire.Json),
-                        item.InsertedAt);
-                    if (batch is not null && !batch.Fits(record, _settings.Profile))
-                    {
-                        if (!await FlushAsync(batch))
-                            return;
-                        batch = null;
-                    }
-                    lock (_gate)
-                    {
-                        if (_ended)
-                            return;
-                        if (batch is null)
-                        {
-                            if (_batchCounter == 9_999_999_999L)
-                                throw new InvalidOperationException("Ten-digit batch counter exhausted; restart with a new run identifier.");
-                            batch = new Batch("r" + _settings.RunId + "-b" +
-                                (++_batchCounter).ToString("D10", CultureInfo.InvariantCulture), Stopwatch.GetTimestamp());
-                        }
-                        if (!batch.Fits(record, _settings.Profile))
-                            throw new InvalidOperationException("A legal event cannot fit the configured batch.");
-                        batch.Add(record);
-                        _stats.Batched++;
-                        Pulse();
-                    }
-                }
-                else if (wait is not null)
-                {
-                    try { await wait.WaitAsync(waitMs, _abort.Token); }
-                    catch (TimeoutException) { }
-                }
+                stats.DrainRejected++;
+                return IntakeOutcome.Draining;
             }
-        }
-        catch (OperationCanceledException) when (_abort.IsCancellationRequested) { }
-        catch (Exception exception)
-        {
-            Fault(exception);
-        }
-        finally
-        {
-            lock (_gate)
+            if (!intake.Wait(0))
             {
-                _workersRemaining--;
-                Pulse();
+                stats.CapacityRejectedIntake++;
+                return IntakeOutcome.IntakeFull;
             }
+            stats.ActiveIntake++;
+            return IntakeOutcome.Admitted;
         }
     }
 
-    private async Task<bool> FlushAsync(Batch batch)
+    public IntakeOutcome FinishIntake(IntakeOutcome outcome, InputEvent? input = null)
     {
-        batch.Seal();
-        while (true)
+        lock (sync)
         {
-            Task wait;
-            lock (_gate)
+            if (draining) outcome = IntakeOutcome.Draining;
+            else if (outcome == IntakeOutcome.Admitted)
             {
-                if (_ended)
-                    return false;
-                if (_ready.Count < _settings.Profile.ReadyBatches)
+                var item = new QueuedEvent(input!, Stopwatch.GetTimestamp());
+                if (queue.Writer.TryWrite(item))
                 {
-                    _ready.Enqueue(batch);
-                    _stats.InFlight -= batch.Records.Count;
-                    _stats.PendingBatch++;
-                    _stats.PendingBatchEvents += batch.Records.Count;
-                    Pulse();
-                    return true;
+                    stats.AdmittedToQueue++;
+                    stats.Queued++;
                 }
-                wait = _changed.Task;
+                else outcome = IntakeOutcome.QueueFull;
             }
-            await wait.WaitAsync(_abort.Token);
+            switch (outcome)
+            {
+                case IntakeOutcome.Invalid: stats.Invalid++; break;
+                case IntakeOutcome.TooLarge: stats.PayloadTooLarge++; break;
+                case IntakeOutcome.QueueFull: stats.CapacityRejectedQueue++; break;
+                case IntakeOutcome.Draining: stats.DrainRejected++; break;
+            }
+            stats.ActiveIntake--;
+            intake.Release();
+            if (draining && stats.ActiveIntake == 0) intakeIdle.TrySetResult();
+            return outcome;
         }
+    }
+
+    private TakeOutcome Take(out QueuedEvent? item)
+    {
+        lock (sync)
+        {
+            item = null;
+            if (forced) return TakeOutcome.Completed;
+            if (!queue.Reader.TryRead(out item))
+                return queue.Reader.Completion.IsCompleted ? TakeOutcome.Completed : TakeOutcome.Empty;
+            stats.Queued--;
+            // Test, eviction and insertion are one operation, before any enrichment.
+            if (!reserved.Add(item.Input.EventId))
+            {
+                stats.Duplicate++;
+                return TakeOutcome.Duplicate;
+            }
+            reservationOrder.Enqueue(item.Input.EventId);
+            if (reservationOrder.Count > profile.DuplicateWindow)
+                reserved.Remove(reservationOrder.Dequeue());
+            stats.InFlight++;
+            return TakeOutcome.Winner;
+        }
+    }
+
+    private bool IsDraining { get { lock (sync) return draining; } }
+
+    private async Task WorkerAsync()
+    {
+        var records = new List<ProcessedEvent>(profile.BatchRecords);
+        var bytes = envelopeBytes;
+        long firstAt = 0;
+        try
+        {
+            if (correctnessOnlyWorkerGate != null)
+            {
+                using var gateCancellation = CancellationTokenSource.CreateLinkedTokenSource(abort.Token, drainStarted.Token);
+                try { await correctnessOnlyWorkerGate.WaitAsync(gateCancellation.Token); }
+                catch (OperationCanceledException) when (!abort.IsCancellationRequested) { }
+            }
+            while (!abort.IsCancellationRequested)
+            {
+                if (records.Count > 0 && (records.Count == profile.BatchRecords || bytes == profile.BatchBytes ||
+                    IsDraining || Stopwatch.GetElapsedTime(firstAt).TotalMilliseconds >= profile.FlushMs))
+                {
+                    if (!await FlushAsync(records)) return;
+                    bytes = envelopeBytes;
+                    continue;
+                }
+                var take = Take(out var item);
+                if (take == TakeOutcome.Completed)
+                {
+                    if (records.Count > 0) await FlushAsync(records);
+                    return;
+                }
+                if (take == TakeOutcome.Duplicate) continue;
+                if (take == TakeOutcome.Winner)
+                {
+                    var output = Contract.Enrich(item!.Input);
+                    var encoded = JsonSerializer.SerializeToUtf8Bytes(output, Contract.Json);
+                    if (records.Count > 0 && bytes + 1 + encoded.Length > profile.BatchBytes)
+                    {
+                        if (!await FlushAsync(records)) return;
+                        bytes = envelopeBytes;
+                    }
+                    lock (sync)
+                    {
+                        if (forced) return;
+                        stats.Batched++;
+                    }
+                    if (records.Count == 0) firstAt = Stopwatch.GetTimestamp();
+                    bytes += encoded.Length + (records.Count == 0 ? 0 : 1);
+                    records.Add(new(encoded, item.EnqueuedAt));
+                    continue;
+                }
+                if (records.Count == 0)
+                {
+                    await queue.Reader.WaitToReadAsync(abort.Token);
+                }
+                else
+                {
+                    var remaining = profile.FlushMs - Stopwatch.GetElapsedTime(firstAt).TotalMilliseconds;
+                    if (remaining <= 0) continue;
+                    using var wait = CancellationTokenSource.CreateLinkedTokenSource(abort.Token, drainStarted.Token);
+                    wait.CancelAfter(TimeSpan.FromMilliseconds(remaining));
+                    try { await queue.Reader.WaitToReadAsync(wait.Token); }
+                    catch (OperationCanceledException) when (!abort.IsCancellationRequested) { }
+                }
+            }
+        }
+        catch (OperationCanceledException) when (abort.IsCancellationRequested) { }
+        catch (Exception exception) { FailPipeline(exception); }
+    }
+
+    private async Task<bool> FlushAsync(List<ProcessedEvent> records)
+    {
+        var sequence = Interlocked.Increment(ref batchSequence);
+        if (sequence > 9_999_999_999L) throw new InvalidOperationException("Run exhausted its ten-digit batch sequence.");
+        var id = "r" + settings.RunIdentifier + "-b" + sequence.ToString("D10", CultureInfo.InvariantCulture);
+        var payload = SerializeBatch(id, Contract.UtcNow(), records);
+        if (payload.Length > profile.BatchBytes) throw new InvalidOperationException("Batch byte bound exceeded.");
+        var batch = new Batch(id, payload, records.Select(r => r.EnqueuedAt).ToArray());
+        while (await ready.Writer.WaitToWriteAsync(abort.Token))
+        {
+            lock (sync)
+            {
+                if (forced) return false;
+                if (!ready.Writer.TryWrite(batch)) continue;
+                stats.InFlight -= batch.Count;
+                stats.PendingBatch++;
+                stats.PendingBatchEvents += batch.Count;
+                records.Clear();
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static byte[] SerializeBatch(string id, string producedUtc, List<ProcessedEvent> records)
+    {
+        var buffer = new ArrayBufferWriter<byte>();
+        using (var writer = new Utf8JsonWriter(buffer))
+        {
+            writer.WriteStartObject();
+            writer.WriteString("batchId", id);
+            writer.WriteString("producedUtc", producedUtc);
+            writer.WriteStartArray("records");
+            foreach (var record in records) writer.WriteRawValue(record.Record, skipInputValidation: true);
+            writer.WriteEndArray();
+            writer.WriteEndObject();
+        }
+        return buffer.WrittenSpan.ToArray();
     }
 
     private async Task SenderAsync()
     {
         try
         {
-            while (true)
+            while (await ready.Reader.WaitToReadAsync(abort.Token))
             {
                 Batch? batch;
-                Task? wait = null;
-                lock (_gate)
+                lock (sync)
                 {
-                    if (_ended)
-                        return;
-                    if (_ready.TryDequeue(out batch))
-                    {
-                        _stats.PendingBatch--;
-                        _stats.PendingBatchEvents -= batch.Records.Count;
-                        _stats.Sending++;
-                        _stats.SendingEvents += batch.Records.Count;
-                        Pulse();
-                    }
-                    else if (_workersRemaining == 0)
-                        return;
-                    else
-                        wait = _changed.Task;
-                }
-                if (batch is null)
-                {
-                    await wait!.WaitAsync(_abort.Token);
-                    continue;
+                    if (forced) return;
+                    if (!ready.Reader.TryRead(out batch)) continue;
+                    stats.PendingBatch--;
+                    stats.PendingBatchEvents -= batch.Count;
+                    stats.Sending++;
+                    stats.SendingEvents += batch.Count;
                 }
                 var success = await SendAsync(batch);
-                var completedAt = Stopwatch.GetTimestamp();
-                lock (_gate)
+                var acknowledgedAt = Stopwatch.GetTimestamp();
+                lock (sync)
                 {
-                    if (_ended)
-                        return;
-                    _stats.Sending--;
-                    _stats.SendingEvents -= batch.Records.Count;
-                    if (success)
-                        _stats.Acknowledge(batch.Records, completedAt);
+                    if (forced) return;
+                    stats.Sending--;
+                    stats.SendingEvents -= batch.Count;
+                    if (!success) stats.SinkFailed += batch.Count;
                     else
-                        _stats.SinkFailed += batch.Records.Count;
-                    Pulse();
+                    {
+                        stats.SinkAcknowledged += batch.Count;
+                        foreach (var start in batch.EnqueuedAt)
+                        {
+                            var ms = Stopwatch.GetElapsedTime(start, acknowledgedAt).TotalMilliseconds;
+                            if (ms > 5000) stats.LatencyHistogramMs["overflow"]++;
+                            else
+                            {
+                                foreach (var threshold in new[] { 10, 25, 50, 100, 250, 500, 1000, 2500, 5000 })
+                                    if (ms <= threshold) stats.LatencyHistogramMs[threshold.ToString(CultureInfo.InvariantCulture)]++;
+                            }
+                        }
+                    }
                 }
             }
         }
-        catch (OperationCanceledException) when (_abort.IsCancellationRequested) { }
-        catch (Exception exception) { Fault(exception); }
-        finally
-        {
-            lock (_gate)
-            {
-                _sendersRemaining--;
-                Pulse();
-            }
-        }
+        catch (OperationCanceledException) when (abort.IsCancellationRequested) { }
+        catch (Exception exception) { FailPipeline(exception); }
     }
 
     private async Task<bool> SendAsync(Batch batch)
     {
         var startedAt = Stopwatch.GetTimestamp();
-        using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(_abort.Token);
-        cancellation.CancelAfter(_settings.Profile.SinkTimeoutMs);
-        using var request = new HttpRequestMessage(HttpMethod.Post, _settings.SinkEndpoint)
+        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(abort.Token);
+        timeout.CancelAfter(profile.SinkTimeoutMs);
+        using var request = new HttpRequestMessage(HttpMethod.Post, settings.Sink)
         {
             Version = HttpVersion.Version11,
             VersionPolicy = HttpVersionPolicy.RequestVersionExact,
-            Content = new ByteArrayContent(batch.Body!)
+            Content = new ByteArrayContent(batch.Payload)
         };
         request.Content.Headers.ContentType = new MediaTypeHeaderValue("application/json");
         try
         {
-            using var response = await _client.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, cancellation.Token);
-            if (response.StatusCode != HttpStatusCode.OK)
-                return false;
-            await using var stream = await response.Content.ReadAsStreamAsync(cancellation.Token);
-            var valid = await AckProtocol.ReadAsync(stream, batch.Id, batch.Records.Count, cancellation.Token);
-            return valid && !cancellation.IsCancellationRequested &&
-                Stopwatch.GetElapsedTime(startedAt).TotalMilliseconds <= _settings.Profile.SinkTimeoutMs;
+            using var response = await client.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, timeout.Token);
+            if (response.StatusCode != HttpStatusCode.OK) return false;
+            await using var body = await response.Content.ReadAsStreamAsync(timeout.Token);
+            var valid = await AckReader.VerifyAsync(body, batch.Id, batch.Count, timeout.Token);
+            return valid && !timeout.IsCancellationRequested &&
+                Stopwatch.GetElapsedTime(startedAt).TotalMilliseconds <= profile.SinkTimeoutMs;
         }
         catch (Exception exception) when (exception is HttpRequestException or IOException or OperationCanceledException)
         {
@@ -431,104 +337,76 @@ internal sealed class Pipeline : IHostedLifecycleService, IDisposable
 
     public void BeginDrain()
     {
-        lock (_gate)
+        lock (sync)
         {
-            if (_draining)
-                return;
-            _draining = true;
-            _drainStartedAt = Stopwatch.GetTimestamp();
-            Pulse();
+            if (draining) return;
+            draining = true;
+            healthy = false;
+            queue.Writer.TryComplete();
+            if (stats.ActiveIntake == 0) intakeIdle.TrySetResult();
+            drainTask = DrainAsync();
         }
-        _intakeStopping.Cancel();
+        drainStarted.Cancel();
     }
 
-    public Task DrainAsync()
+    private async Task DrainAsync()
     {
-        BeginDrain();
-        lock (_gate)
-            return _drainTask ??= DrainCoreAsync();
-    }
-
-    private async Task DrainCoreAsync()
-    {
-        while (true)
+        // Start the whole-drain clock at the transition, not after the listener stops.
+        var deadline = Task.Delay(profile.DrainTimeoutMs);
+        var finished = Task.WhenAll(completion, intakeIdle.Task);
+        if (await Task.WhenAny(finished, deadline) != finished)
         {
-            Task wait;
-            TimeSpan remaining;
-            lock (_gate)
-            {
-                if (_workersRemaining == 0 && _sendersRemaining == 0 && _stats.ActiveIntake == 0)
-                {
-                    _ended = true;
-                    CleanDrain = !_faulted && _stats.DrainDropped == 0;
-                    return;
-                }
-                remaining = TimeSpan.FromMilliseconds(_settings.Profile.DrainMs) -
-                    Stopwatch.GetElapsedTime(_drainStartedAt);
-                if (remaining <= TimeSpan.Zero)
-                    break;
-                wait = _changed.Task;
-            }
-            try { await wait.WaitAsync(remaining); }
-            catch (TimeoutException) { break; }
+            ForceDrop();
+            abort.Cancel();
         }
-        ForceDrop();
+        await finished;
     }
 
     private void ForceDrop()
     {
-        lock (_gate)
+        lock (sync)
         {
-            if (_ended)
-                return;
-            _ended = true;
-            _draining = true;
-            _stats.DrainDropped += _stats.Queued + _stats.InFlight + _stats.PendingBatchEvents + _stats.SendingEvents;
-            _stats.Queued = _stats.InFlight = _stats.PendingBatch = _stats.PendingBatchEvents =
-                _stats.Sending = _stats.SendingEvents = 0;
-            _queue.Clear();
-            _ready.Clear();
-            foreach (var lease in _leases.ToArray())
-                Resolve(lease, IntakeOutcome.DrainRejected);
-            CleanDrain = false;
-            Pulse();
+            if (forced) return;
+            forced = true;
+            healthy = false;
+            stats.DrainDropped += stats.Queued + stats.InFlight + stats.PendingBatchEvents + stats.SendingEvents;
+            stats.Queued = stats.InFlight = stats.PendingBatchEvents = stats.SendingEvents = 0;
+            stats.PendingBatch = stats.Sending = 0;
+            queue.Writer.TryComplete();
+            ready.Writer.TryComplete();
+            while (queue.Reader.TryRead(out _)) { }
+            while (ready.Reader.TryRead(out _)) { }
         }
-        _intakeStopping.Cancel();
-        _abort.Cancel();
     }
 
-    private void Fault(Exception exception)
+    private void FailPipeline(Exception exception)
     {
-        _logger.LogError(exception, "Pipeline failure; admitted unresolved events will be explicitly dropped.");
-        lock (_gate) _faulted = true;
-        BeginDrain();
+        Console.Error.WriteLine("PIPELINE_FATAL " + exception.GetType().Name + ": " + exception.Message);
         ForceDrop();
-        _lifetime.StopApplication();
+        abort.Cancel();
+        BeginDrain();
     }
 
-    public Task StartingAsync(CancellationToken cancellationToken) => Task.CompletedTask;
-    public Task StartedAsync(CancellationToken cancellationToken) => Task.CompletedTask;
-    public Task StoppingAsync(CancellationToken cancellationToken) => DrainAsync();
-    public Task StopAsync(CancellationToken cancellationToken) => DrainAsync();
-    public Task StoppedAsync(CancellationToken cancellationToken)
+    public async Task StopAsync(CancellationToken cancellationToken)
     {
-        Console.WriteLine("FINAL_STATS " + JsonSerializer.Serialize(Snapshot()));
-        Console.WriteLine(CleanDrain ? "DRAIN clean" : "DRAIN forced-or-incomplete");
-        return Task.CompletedTask;
+        BeginDrain();
+        Task task;
+        lock (sync) task = drainTask!;
+        await task;
+        lock (sync)
+        {
+            if (finalLogged) return;
+            finalLogged = true;
+            Console.WriteLine("DRAIN_RESULT " + (stats.DrainDropped == 0 && !forced ? "clean" : "incomplete"));
+            Console.WriteLine("FINAL_STATS " + JsonSerializer.Serialize(stats, Contract.Json));
+        }
     }
 
     public void Dispose()
     {
-        if (Interlocked.Exchange(ref _disposed, 1) != 0)
-            return;
-        _abort.Cancel();
-        _client.Dispose();
-        // In a forced drain, cancellation can still be unwinding worker frames.
-        _ = Task.WhenAll(_tasks).ContinueWith(_ =>
-        {
-            _intake.Dispose();
-            _abort.Dispose();
-            _intakeStopping.Dispose();
-        }, CancellationToken.None, TaskContinuationOptions.ExecuteSynchronously, TaskScheduler.Default);
+        client.Dispose();
+        intake.Dispose();
+        drainStarted.Dispose();
+        abort.Dispose();
     }
 }

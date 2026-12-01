@@ -1,4 +1,26 @@
 {
+  "lookup": {
+    "sensor-01": {
+      "category": "temperature",
+      "multiplierMilli": 1500
+    },
+    "sensor-02": {
+      "category": "humidity",
+      "multiplierMilli": 800
+    },
+    "sensor-03": {
+      "category": "pressure",
+      "multiplierMilli": 2000
+    },
+    "counter-01": {
+      "category": "requests",
+      "multiplierMilli": 1000
+    },
+    "counter-02": {
+      "category": "errors",
+      "multiplierMilli": 10000
+    }
+  },
   "validEvents": [
     {
       "input": {

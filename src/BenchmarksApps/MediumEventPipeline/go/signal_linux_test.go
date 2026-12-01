@@ -89,12 +89,14 @@ func TestLinuxSIGTERMFinalAccounting(t *testing.T) {
 			if response.StatusCode != 202 {
 				t.Fatalf("child intake: %d", response.StatusCode)
 			}
+			var pending net.Conn
 			if unfinished {
 				c, err := net.DialTimeout("tcp", host, 2*time.Second)
 				if err != nil {
 					t.Fatal(err)
 				}
 				defer c.Close()
+				pending = c
 				_, err = io.WriteString(c, "POST /events HTTP/1.1\r\nHost: fixture\r\nContent-Length: 1000\r\n\r\n{")
 				if err != nil {
 					t.Fatal(err)
@@ -121,6 +123,20 @@ func TestLinuxSIGTERMFinalAccounting(t *testing.T) {
 			}
 			if err := command.Process.Signal(syscall.SIGTERM); err != nil {
 				t.Fatal(err)
+			}
+			if pending != nil {
+				if err := pending.SetReadDeadline(time.Now().Add(2 * time.Second)); err != nil {
+					t.Fatal(err)
+				}
+				response, err := http.ReadResponse(bufio.NewReader(pending), &http.Request{Method: http.MethodPost})
+				if err != nil {
+					t.Fatalf("unfinished intake did not receive a response: %v", err)
+				}
+				_, err = io.Copy(io.Discard, response.Body)
+				response.Body.Close()
+				if err != nil || response.StatusCode != http.StatusServiceUnavailable {
+					t.Fatalf("unfinished intake status=%d err=%v, want 503", response.StatusCode, err)
+				}
 			}
 			// The server is gone, so its open idle connection cannot be reused.
 			client.CloseIdleConnections()

@@ -10,6 +10,7 @@ import (
 	"net"
 	"net/http"
 	"net/http/httptest"
+	"runtime"
 	"strings"
 	"sync"
 	"testing"
@@ -33,6 +34,73 @@ func fixtureProfile(t *testing.T) profile {
 		t.Fatal(err)
 	}
 	return p
+}
+
+func TestDrainDeadlineStartsBeforeLockContention(t *testing.T) {
+	cfg := fixtureProfile(t)
+	cfg.drain = 100 * time.Millisecond
+	p, err := newPipeline(cfg, "http://127.0.0.1:1", "test-run", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	p.mu.Lock()
+	started := make(chan struct{})
+	finished := make(chan struct{})
+	go func() {
+		close(started)
+		p.beginDrain()
+		close(finished)
+	}()
+	<-started
+	waitUntil := time.Now().Add(2 * time.Second)
+	for p.drainRequested.Load() == nil && time.Now().Before(waitUntil) {
+		runtime.Gosched()
+	}
+	if p.drainRequested.Load() == nil {
+		p.mu.Unlock()
+		<-finished
+		ctx, cancel := context.WithTimeout(context.Background(), cfg.drain)
+		p.drain(ctx)
+		cancel()
+		t.Fatal("drain request was not published")
+	}
+	time.Sleep(cfg.drain + 50*time.Millisecond)
+	expired := p.expiredLocked()
+	p.mu.Unlock()
+	<-finished
+	ctx, cancel := context.WithTimeout(context.Background(), cfg.drain)
+	defer cancel()
+	p.drain(ctx)
+	if !expired {
+		t.Fatal("mutex contention extended the whole-drain deadline")
+	}
+}
+
+func TestDrainUsesCallerDeadline(t *testing.T) {
+	cfg := fixtureProfile(t)
+	cfg.drain = 100 * time.Millisecond
+	p, err := newPipeline(cfg, "http://127.0.0.1:1", "test-run", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	started := time.Now()
+	ctx, cancel := context.WithDeadline(context.Background(), started.Add(cfg.drain))
+	defer cancel()
+	p.mu.Lock()
+	finished := make(chan struct{})
+	go func() {
+		p.drain(ctx)
+		close(finished)
+	}()
+	time.Sleep(cfg.drain + 50*time.Millisecond)
+	p.mu.Unlock()
+	<-finished
+	p.mu.Lock()
+	actual := p.drainStarted
+	p.mu.Unlock()
+	if !actual.Equal(started) {
+		t.Fatalf("drain started at %v, caller deadline began at %v", actual, started)
+	}
 }
 
 type observedBatch struct {
@@ -141,9 +209,9 @@ func post(t *testing.T, server *httptest.Server, body []byte, want int) []byte {
 func TestValidationAndExactEnrichment(t *testing.T) {
 	lookup := fixedLookup()
 	for _, tc := range []struct {
-		source string
+		source          string
 		value, expected int64
-		bucket string
+		bucket          string
 	}{
 		{"sensor-01", 42500, 63750, "medium"},
 		{"sensor-02", 3333, 2666, "low"},
@@ -206,6 +274,75 @@ func TestValidationAndExactEnrichment(t *testing.T) {
 		if _, err := decodeEvent([]byte(raw), lookup); err == nil {
 			t.Errorf("accepted invalid input: %s", raw)
 		}
+	}
+	lowercaseTime := "2026-10-12t10:00:00Z"
+	decoded, err := decodeEvent([]byte(strings.Replace(valid, sample(1).OccurredUTC, lowercaseTime, 1)), lookup)
+	if err != nil || decoded.OccurredUTC != lowercaseTime {
+		t.Fatalf("valid lowercase RFC3339 separator was not preserved: event=%+v err=%v", decoded, err)
+	}
+}
+
+func TestPaddedACKStream(t *testing.T) {
+	const id = "rtest \t\"\\-b0000000001"
+	encodedID, err := json.Marshal(id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	padding := strings.Repeat(" \r\n\t", 75000)
+	for _, tc := range []struct {
+		name string
+		body string
+		want bool
+	}{
+		{"valid-padded", `{"batchId"` + padding + `:` + string(encodedID) +
+			`,"accepted":true,"recordCount":10}`, true},
+		{"split-number", `{"batchId":` + string(encodedID) +
+			`,"accepted":true,"recordCount":1` + padding + `0}`, false},
+		{"invalid-whitespace", `{"batchId":` + string(encodedID) +
+			`,"accepted":true,"recordCount":10}` + "\v", false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			sink := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+				_, _ = io.WriteString(w, tc.body)
+			}))
+			defer sink.Close()
+			cfg := fixtureProfile(t)
+			cfg.timeout = 3 * time.Second
+			p, _ := startTestPipeline(t, cfg, sink.URL, nil)
+			b := &batch{id: id, body: []byte("{}"), admitted: make([]time.Time, 10)}
+			if got := p.send(b); got != tc.want {
+				t.Fatalf("ACK accepted=%v, want %v", got, tc.want)
+			}
+		})
+	}
+}
+
+func TestLateACKAfterDrainDeadline(t *testing.T) {
+	entered, release := make(chan struct{}), make(chan struct{})
+	var releaseOnce sync.Once
+	sink := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		close(entered)
+		<-release
+		ackHandler(w, r)
+	}))
+	defer sink.Close()
+	defer releaseOnce.Do(func() { close(release) })
+	cfg := fixtureProfile(t)
+	cfg.drain, cfg.timeout = 100*time.Millisecond, 3*time.Second
+	p, app := startTestPipeline(t, cfg, sink.URL, nil)
+	post(t, app, wireEvent(1), 202)
+	post(t, app, wireEvent(2), 202)
+	select {
+	case <-entered:
+	case <-time.After(4 * time.Second):
+		t.Fatal("sink did not receive batch")
+	}
+	p.beginDrain()
+	time.Sleep(cfg.drain + 50*time.Millisecond)
+	releaseOnce.Do(func() { close(release) })
+	s := waitStats(t, p, func(s stats) bool { return s.DrainDropped+s.SinkAcknowledged == 2 })
+	if s.DrainDropped != 2 || s.SinkAcknowledged != 0 {
+		t.Fatalf("late ACK received terminal credit: %+v", s)
 	}
 }
 
@@ -323,7 +460,7 @@ func TestRealWireUnfinishedBodyCapacityRecoveryAndDrain(t *testing.T) {
 	}
 	// No remaining body bytes were sent and the caller has not disconnected.
 	for i, c := range held {
-		c.write(t, string(wireEvent(i+1)[1:]))
+		c.write(t, string(wireEvent(i + 1)[1:]))
 		c.response(t, 202)
 	}
 	held[0].post(t, wireEvent(3), 202)
@@ -355,6 +492,27 @@ func TestRealWireUnfinishedBodyCapacityRecoveryAndDrain(t *testing.T) {
 	}
 }
 
+func TestDrainInterruptsEachUnfinishedBody(t *testing.T) {
+	sink := httptest.NewServer(http.HandlerFunc(ackHandler))
+	defer sink.Close()
+	p, app := startTestPipeline(t, fixtureProfile(t), sink.URL, nil)
+	held := []*wireClient{dialWire(t, app), dialWire(t, app)}
+	for i, c := range held {
+		body := wireEvent(i + 1)
+		c.write(t, fmt.Sprintf("POST /events HTTP/1.1\r\nHost: fixture\r\nContent-Length: %d\r\n\r\n{", len(body)))
+		waitStats(t, p, func(s stats) bool { return s.ActiveIntake == int64(i+1) })
+	}
+	p.beginDrain()
+	for _, c := range held {
+		c.response(t, http.StatusServiceUnavailable)
+	}
+	s := waitStats(t, p, func(s stats) bool { return s.ActiveIntake == 0 })
+	checkStats(t, s, p.cfg)
+	if s.Received != 2 || s.DrainRejected != 2 || s.Invalid != 0 || s.AdmittedToQueue != 0 {
+		t.Fatalf("unfinished intake drain accounting: %+v", s)
+	}
+}
+
 func TestInvalidAndBodyBoundsDoNotReserveOrLeak(t *testing.T) {
 	sink := httptest.NewServer(http.HandlerFunc(ackHandler))
 	defer sink.Close()
@@ -372,6 +530,30 @@ func TestInvalidAndBodyBoundsDoNotReserveOrLeak(t *testing.T) {
 	if s.Invalid != 2 || s.PayloadTooLarge != 1 || s.Duplicate != 0 || s.ActiveIntake != 0 {
 		t.Fatalf("invalid accounting: %+v", s)
 	}
+}
+
+func TestRealWireIncompleteBodyTimeoutReleasesIntake(t *testing.T) {
+	sink := httptest.NewServer(http.HandlerFunc(ackHandler))
+	defer sink.Close()
+	p, app := startTestPipeline(t, fixtureProfile(t), sink.URL, nil)
+	p.mu.Lock()
+	p.cfg.bodyReadTimeout = 50 * time.Millisecond
+	p.mu.Unlock()
+
+	body := wireEvent(1)
+	client := dialWire(t, app)
+	client.write(t, fmt.Sprintf("POST /events HTTP/1.1\r\nHost: fixture\r\nContent-Length: %d\r\n\r\n{", len(body)))
+	response := client.response(t, http.StatusRequestTimeout)
+	if !response.Close {
+		t.Fatal("timed-out request connection must close")
+	}
+	s := waitStats(t, p, func(s stats) bool { return s.ActiveIntake == 0 })
+	if s.Invalid != 1 || s.AdmittedToQueue != 0 {
+		t.Fatalf("timeout accounting: %+v", s)
+	}
+
+	post(t, app, wireEvent(2), http.StatusAccepted)
+	waitStats(t, p, func(s stats) bool { return s.SinkAcknowledged == 1 })
 }
 
 func TestFIFOAndConflictingDuplicate(t *testing.T) {
@@ -666,12 +848,12 @@ func TestHistogramCumulativeAndExclusiveOverflow(t *testing.T) {
 func TestFixedStatsSurfaceAndApprovedProfiles(t *testing.T) {
 	production, err := selectProfile("production")
 	if err != nil || production != (profile{256, 10000, 4, 50000, 500, 262144, 4, 8,
-		2 * time.Second, 5 * time.Second, 10 * time.Second}) {
+		2 * time.Second, 5 * time.Second, 10 * time.Second, 15 * time.Second}) {
 		t.Fatalf("production constants: %+v / %v", production, err)
 	}
 	fixture := fixtureProfile(t)
 	if fixture != (profile{2, 4, 1, 3, 2, 262144, 1, 2,
-		200 * time.Millisecond, 500 * time.Millisecond, 500 * time.Millisecond}) {
+		200 * time.Millisecond, 500 * time.Millisecond, 500 * time.Millisecond, 15 * time.Second}) {
 		t.Fatalf("fixture constants: %+v", fixture)
 	}
 	if _, err := selectProfile("other"); err == nil {

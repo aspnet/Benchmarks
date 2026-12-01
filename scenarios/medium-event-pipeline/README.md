@@ -1,56 +1,56 @@
 # Medium event pipeline
 
-A bounded, in-memory HTTP event pipeline implemented in C#, Go and Rust.
+A bounded, in-memory HTTP event pipeline implemented in C# and Go.
 Intake validates JSON, atomically deduplicates normalized event IDs, enriches
 integer values with a fixed lookup, classifies them, and batches records to an
 external receiver. Admission (`202`) is not completion: `/stats` and receiver
 counters must reconcile after the application settles.
 
-This package ships one representative per language, a receiver and the
-fixed-arrival k6 adapter, not the full generated campaign or its evidence.
+This package ships one exploratory candidate per language (C#04 and Go02), a
+receiver and the fixed-arrival k6 adapter, not the full generated campaign or
+its evidence. It is intended for an exploratory Crank comparison only.
 Sources and native test instructions are in
 [`src/BenchmarksApps/MediumEventPipeline`](../../src/BenchmarksApps/MediumEventPipeline/README.md).
 
-## Selection and provenance
+## Scope and provenance
 
 The canonical `dotnet-performance-tools` archive owns generation, the full
 15-app cohort, independent fixtures and all historical results. This slice is
 imported from clean source revision
-`7ade3ae5ac9f797ed48e434da06d8cdd24476098`, under
+`1afa55557bea843cab901677eabd98e17f11c473`, under
 `skills/generated-scenario-workflow/scenarios/medium-event-pipeline`,
 campaign `medium-stable-v1.1-20261022`.
 
-Candidates qualify only after clean local build, native-test, actual-app
-fixture and both-resource-setting smoke gates, with at least three qualifying
-candidates per language. Sort by measured CPU then candidate ID, taking the
-lower median for an even count. Selection uses local WSL Linux x64, **2 CPU**
-measurements, not a cross-host or Arm64 performance ranking:
+C#04 and Go02 are **not admitted or qualified representatives**. They were
+chosen for this comparison because each passed one local and one Arm64
+Cobalt fixed-arrival Docker smoke at both 2 CPU (3,300 events/sec) and 1 CPU
+(2,200 events/sec) against the imported source. Across the cohort, Go01–Go05
+passed both settings; C#01 and C#05 passed only 2 CPU; C#02 and C#03 failed
+2 CPU; no Rust candidate passed a standard Docker smoke, so Rust is omitted.
+None of this is a language ranking.
 
-| Language | Selected | 1-CPU median |
-| --- | --- | --- |
-| C# | csharp-05 | csharp-01 |
-| Go | go-02 | go-02 |
-| Rust | rust-04 | rust-03 |
-
-The agreed 2-CPU tie-break retains the C#/Rust disagreements rather than
-selecting a different app at each resource tier.
 [`provenance.json`](provenance.json) binds the imported source bytes.
 Application code, manifests, locks and native test sources are unchanged;
 their original line endings are preserved. Generation-era per-app READMEs
 are replaced by the current shared guide. The receiver and load components
-are copied unchanged. Integration-only changes narrow `apps.json` to the two
-native representatives and make `launch_native.py` locate sibling
-`go`/`rust` directories. Empty parent MSBuild files isolate the receiver from
-repository-wide build settings. The C# fixture is a projection of only
-`validEvents` and `malformedEvents`, without campaign metadata.
+are copied unchanged. Integration-only changes narrow `apps.json` to Go02 and
+make `launch_native.py` a Go-only launcher that locates the sibling `go`
+directory. Empty parent MSBuild files isolate the receiver from
+repository-wide build settings. The C# fixture (`csharp/Tests/fixtures.json`)
+is a projection of only the lookup and `validEvents`/`malformedEvents`
+input/expected data, without campaign metadata.
 
 ## Crank scenarios and resources
 
 [`medium-event-pipeline.benchmarks.yml`](medium-event-pipeline.benchmarks.yml)
-defines `csharp`, `go` and `rust`. Each has `receiver`, `application` and
+defines `csharp` and `go`. Each has `receiver`, `application` and
 `load` roles. All run directly on Linux, x64 or Arm64; .NET uses SDK
 10.0.404 / `net10.0`, preserving the admitted source rather than migrating
 frameworks. No existing scenario or scheduled pipeline is changed.
+
+C#04 logs only warnings, so its job has no `readyStateText`; Crank waits
+for the application port instead. Go02 readiness uses its `listening=`
+startup line.
 
 | Profile | App CPU quota (cores) | App memory | Offered events/sec |
 | --- | --- | --- | --- |
@@ -98,7 +98,7 @@ crank --config scenarios\medium-event-pipeline\medium-event-pipeline.benchmarks.
   --application.selfContained false --receiver.selfContained false --load.selfContained false
 ```
 
-Use `--scenario go`/`rust` and `--profile 1cpu` as needed.
+Use `--scenario go` and `--profile 1cpu` as needed.
 Before merge, add `--receiver.sources.app.localFolder <checkout>`,
 `--application.sources.app.localFolder <checkout>` and
 `--load.sources.app.localFolder <checkout>` to upload the current checkout.
@@ -113,21 +113,23 @@ typed `--application.port` / `--receiver.port` and matching `serverPort` /
 
 ## Evidence limits
 
-The canonical handoff reports all 15 native/fixture gates and 30 short
-Arm64 three-host smoke points passing with zero native dropped iterations in
-both phases and reconciled counters. Those are historical smoke results,
-not new measurements of this integration.
+The smokes behind this comparison used Docker containers built by the
+archive's preparation script with Crank's published k6 binary driven by the
+custom fixed-arrival adapter, not the stock Crank k6 wrapper. They did
+**not** exercise this Crank YAML; these Crank scenarios have not yet been
+run for C#04 or Go02. Each passing smoke is a single short run, not a
+repeated measurement, and no CPU-utilization target is claimed.
 
-The shared rates are accepted clean smoke rates, **not a demonstrated
-approximately 75%-CPU target on Arm64**. The only sourced C#05 CPU figures
-are local WSL Linux x64 controller-bracket averages from the canonical
-`evidence/local-linux-20261129` smokes: 71.56% of a 2-CPU quota at 3,300 EPS
-and 72.73% of a 1-CPU quota at 2,200 EPS, each with zero dropped iterations.
-These are short local windows, not Arm64 measurements; no Arm64 C#05 CPU
-percentage is claimed here.
+C#04's independent source review reports S05–S07 failures; full 55-case
+live coverage, S01–S08 admission and a complete current-source independent
+review remain unproven. An independent static review of current Go02 reports
+S01–S04 passing within a bounded scope, S05/S06 failing and S07/S08 unknown;
+findings include 10-digit batch-counter exhaustion, unaccounted intake
+outcomes if body-deadline setup/reset fails, and unproven bounded process
+exit.
 
-Short smokes and candidate-local tests do not establish full historical
-55-case coverage, independent FIFO/concurrency certification, sustainable
-capacity or a language performance ranking. The receiver deliberately retains
-no event IDs; counter reconciliation alone cannot prove exact output content.
-The broader drop/capacity investigation remains open in the canonical archive.
+Short smokes and candidate-local tests do not establish sustainable
+capacity, independent FIFO/concurrency certification or a language
+performance ranking. The receiver deliberately retains no event IDs; counter
+reconciliation alone cannot prove exact output content. The broader
+drop/capacity investigation remains open in the canonical archive.

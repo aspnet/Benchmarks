@@ -1,6 +1,7 @@
 package main
 
 import (
+	"bufio"
 	"bytes"
 	"context"
 	"crypto/tls"
@@ -12,6 +13,7 @@ import (
 	"net/url"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 )
 
@@ -32,35 +34,39 @@ type batch struct {
 }
 
 type pipeline struct {
-	mu          sync.Mutex
-	cfg         profile
-	lookup      map[string]lookupEntry
-	s           stats
-	queue       []queuedEvent
-	queueHead   int
-	queueCount  int
-	ready       []*batch
-	readyHead   int
-	readyCount  int
-	seen        map[string]struct{}
-	fifo        []string
-	fifoHead    int
-	fifoCount   int
-	changed     chan struct{}
-	draining    bool
-	forced      bool
-	workersDone bool
-	healthy     bool
-	done        chan struct{}
-	drainSignal chan struct{}
-	sendContext context.Context
-	cancelSends context.CancelFunc
-	client      *http.Client
-	transport   *http.Transport
-	sink        string
-	run         string
-	sequence    uint64
-	envelope    int
+	mu                 sync.Mutex
+	cfg                profile
+	lookup             map[string]lookupEntry
+	s                  stats
+	queue              []queuedEvent
+	queueHead          int
+	queueCount         int
+	ready              []*batch
+	readyHead          int
+	readyCount         int
+	seen               map[string]struct{}
+	fifo               []string
+	fifoHead           int
+	fifoCount          int
+	changed            chan struct{}
+	draining           bool
+	drainStarted       time.Time
+	drainRequested     atomic.Pointer[time.Time]
+	forced             bool
+	workersDone        bool
+	healthy            bool
+	done               chan struct{}
+	drainSignal        chan struct{}
+	intakeReads        map[*http.ResponseController]struct{}
+	intakeInterruptErr error
+	sendContext        context.Context
+	cancelSends        context.CancelFunc
+	client             *http.Client
+	transport          *http.Transport
+	sink               string
+	run                string
+	sequence           uint64
+	envelope           int
 }
 
 func newPipeline(cfg profile, sink, run string, heldWorkers <-chan struct{}) (*pipeline, error) {
@@ -82,13 +88,14 @@ func newPipeline(cfg profile, sink, run string, heldWorkers <-chan struct{}) (*p
 		MaxIdleConns: cfg.senders, MaxIdleConnsPerHost: cfg.senders,
 		MaxConnsPerHost: cfg.senders, IdleConnTimeout: 90 * time.Second,
 		ForceAttemptHTTP2: false,
-		TLSNextProto:     make(map[string]func(string, *tls.Conn) http.RoundTripper),
+		TLSNextProto:      make(map[string]func(string, *tls.Conn) http.RoundTripper),
 	}
 	p := &pipeline{
 		cfg: cfg, lookup: fixedLookup(), s: newStats(),
 		queue: make([]queuedEvent, cfg.queue), ready: make([]*batch, cfg.ready),
 		seen: make(map[string]struct{}, cfg.dedup), fifo: make([]string, cfg.dedup),
 		changed: make(chan struct{}), done: make(chan struct{}), drainSignal: make(chan struct{}),
+		intakeReads: make(map[*http.ResponseController]struct{}, cfg.intake),
 		sendContext: ctx, cancelSends: cancel, transport: tr,
 		client: &http.Client{Transport: tr, Timeout: cfg.timeout,
 			CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }},
@@ -190,7 +197,7 @@ func (p *pipeline) flush(records []recordItem) bool {
 		<-change
 		p.mu.Lock()
 	}
-	if p.forced {
+	if p.expiredLocked() {
 		return false
 	}
 	p.sequence++
@@ -227,7 +234,7 @@ func (p *pipeline) worker() {
 	}
 	for {
 		p.mu.Lock()
-		if p.forced {
+		if p.expiredLocked() {
 			p.mu.Unlock()
 			return
 		}
@@ -287,7 +294,7 @@ func (p *pipeline) worker() {
 			return
 		}
 		p.mu.Lock()
-		if p.forced {
+		if p.expiredLocked() {
 			p.mu.Unlock()
 			return
 		}
@@ -324,15 +331,53 @@ func (p *pipeline) send(b *batch) bool {
 		return false
 	}
 	defer resp.Body.Close()
-	body, err := io.ReadAll(io.LimitReader(resp.Body, int64(p.cfg.bytes)+1))
-	return err == nil && len(body) <= p.cfg.bytes && resp.StatusCode == http.StatusOK &&
-		validACK(body, b.id, len(b.admitted)) && ctx.Err() == nil
+	return resp.StatusCode == http.StatusOK && readACK(resp.Body, b.id, len(b.admitted)) &&
+		ctx.Err() == nil
+}
+
+func readACK(body io.Reader, id string, count int) bool {
+	reader := bufio.NewReader(body)
+	normalized := make([]byte, 0, 256)
+	maxBytes := 6*len(id) + 256
+	inString, escaped, whitespace := false, false, false
+	for {
+		value, err := reader.ReadByte()
+		if err == io.EOF {
+			return validACK(normalized, id, count)
+		}
+		if err != nil {
+			return false
+		}
+		if inString {
+			if escaped {
+				escaped = false
+			} else if value == '\\' {
+				escaped = true
+			} else if value == '"' {
+				inString = false
+			}
+		} else if value == ' ' || value == '\t' || value == '\r' || value == '\n' {
+			if whitespace {
+				continue
+			}
+			value, whitespace = ' ', true
+		} else {
+			whitespace = false
+			if value == '"' {
+				inString = true
+			}
+		}
+		normalized = append(normalized, value)
+		if len(normalized) > maxBytes {
+			return false
+		}
+	}
 }
 
 func (p *pipeline) sender() {
 	for {
 		p.mu.Lock()
-		if p.forced || (p.workersDone && p.readyCount == 0) {
+		if p.expiredLocked() || (p.workersDone && p.readyCount == 0) {
 			p.mu.Unlock()
 			return
 		}
@@ -357,7 +402,7 @@ func (p *pipeline) sender() {
 		ok := p.send(b)
 		finished := time.Now()
 		p.mu.Lock()
-		if p.forced {
+		if p.expiredLocked() {
 			p.mu.Unlock()
 			return
 		}
@@ -377,18 +422,72 @@ func (p *pipeline) sender() {
 }
 
 func (p *pipeline) beginDrain() {
+	p.beginDrainAt(time.Now())
+}
+
+func (p *pipeline) beginDrainAt(started time.Time) {
+	for current := p.drainRequested.Load(); current == nil || started.Before(*current); current = p.drainRequested.Load() {
+		if p.drainRequested.CompareAndSwap(current, &started) {
+			break
+		}
+	}
 	p.mu.Lock()
 	defer p.mu.Unlock()
+	p.activateDrainLocked()
+}
+
+func (p *pipeline) activateDrainLocked() {
+	requested := p.drainRequested.Load()
+	if requested == nil {
+		return
+	}
 	if !p.draining {
 		p.draining = true
+		p.drainStarted = *requested
 		p.healthy = false
 		close(p.drainSignal)
+		for controller := range p.intakeReads {
+			if err := controller.SetReadDeadline(time.Now()); err != nil {
+				p.intakeInterruptErr = errors.Join(p.intakeInterruptErr, fmt.Errorf("interrupt request body: %w", err))
+			}
+		}
 		p.notifyLocked()
+	} else if requested.Before(p.drainStarted) {
+		p.drainStarted = *requested
 	}
 }
 
+func (p *pipeline) forceLocked() {
+	if p.forced {
+		return
+	}
+	p.forced = true
+	p.s.DrainDropped += p.s.Queued + p.s.InFlight + p.s.PendingBatchEvents + p.s.SendingEvents
+	p.s.Queued, p.s.InFlight, p.s.PendingBatchEvents, p.s.SendingEvents = 0, 0, 0, 0
+	p.s.PendingBatch, p.s.Sending = 0, 0
+	clear(p.queue)
+	clear(p.ready)
+	p.queueCount, p.readyCount = 0, 0
+	p.cancelSends()
+	p.notifyLocked()
+}
+
+func (p *pipeline) expiredLocked() bool {
+	p.activateDrainLocked()
+	if p.draining && time.Since(p.drainStarted) >= p.cfg.drain {
+		p.forceLocked()
+	}
+	return p.forced
+}
+
 func (p *pipeline) drain(ctx context.Context) {
-	p.beginDrain()
+	started := time.Now()
+	if deadline, ok := ctx.Deadline(); ok {
+		if boundedStart := deadline.Add(-p.cfg.drain); boundedStart.Before(started) {
+			started = boundedStart
+		}
+	}
+	p.beginDrainAt(started)
 	select {
 	case <-p.done:
 		p.cancelSends()
@@ -397,17 +496,7 @@ func (p *pipeline) drain(ctx context.Context) {
 	case <-ctx.Done():
 	}
 	p.mu.Lock()
-	if !p.forced {
-		p.forced = true
-		p.s.DrainDropped += p.s.Queued + p.s.InFlight + p.s.PendingBatchEvents + p.s.SendingEvents
-		p.s.Queued, p.s.InFlight, p.s.PendingBatchEvents, p.s.SendingEvents = 0, 0, 0, 0
-		p.s.PendingBatch, p.s.Sending = 0, 0
-		clear(p.queue)
-		clear(p.ready)
-		p.queueCount, p.readyCount = 0, 0
-		p.cancelSends()
-		p.notifyLocked()
-	}
+	p.forceLocked()
 	p.mu.Unlock()
 	<-p.done
 	p.transport.CloseIdleConnections()

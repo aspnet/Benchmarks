@@ -36,16 +36,16 @@ jobs:
         branchOrCommit: main
         destinationFolder: app
         cacheOnAgent: false
-    project: app/src/BenchmarksApps/MediumEventPipeline/csharp/EventPipeline.csproj
+    project: app/src/BenchmarksApps/MediumEventPipeline/csharp/MediumPipeline.csproj
     framework: net10.0
     sdkVersion: 10.0.404
     selfContained: false
     buildArguments:
       - "-p:RestoreLockedMode=true"
-    arguments: "--urls http://0.0.0.0:{{job.Port}} --sink http://{{receiverAddress}}:{{receiverPort}} --run-id {{mediumRunId}} --profile production"
+    arguments: "--urls http://0.0.0.0:{{job.Port}} --SinkUrl http://{{receiverAddress}}:{{receiverPort}} --RunIdentifier {{mediumRunId}} --Profile production"
     port: 5017
     path: /healthz
-    readyStateText: Application started.
+    # C#04 logs only warnings, so readiness uses Crank's port probe instead of startup text.
     cpuLimitRatio: 2
     memoryLimitInBytes: 1073741824
     timeout: 1800
@@ -130,14 +130,6 @@ scenarios:
       readyStateText: "listening="
       environmentVariables:
         MEDIUM_APP: go-02
-    load: {job: medium-load}
-  rust:
-    receiver: {job: medium-receiver}
-    application:
-      job: medium-native
-      readyStateText: "listening "
-      environmentVariables:
-        MEDIUM_APP: rust-04
     load: {job: medium-load}
 
 profiles:
