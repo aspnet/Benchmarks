@@ -79,8 +79,7 @@ Minimal Todo project selectors also use .NET 12. ASP.NET PR component output
 paths match the net12 target. The WASM Docker job restores ASP.NET Core main's
 own SDK; its framework flag does not override the SDK inside that container.
 
-Mono runtime substitution remains on .NET 11 because Crank rejects Mono for
-.NET 12 and later; the CoreCLR entries in those matrices use .NET 12.
+Mono runtime benchmarks are retired; their templates and scenarios were removed.
 The nightly container-matrix and scheduled Minimal Todo C# Docker jobs remain
 on .NET 11 until the required .NET 12 nightly SDK/ASP.NET images are published.
 Their image tags, project targets, and result labels stay aligned; the separate
