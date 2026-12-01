@@ -70,15 +70,26 @@ Crank resolves a coherent .NET 12 daily SDK, runtime, and ASP.NET Core set;
 `latest` is scoped to the selected framework, not a floating major-version alias.
 Crank itself continues to run on .NET 10.
 
-Standard, Orchard, and database baselines each select only .NET 11; the previous
-.NET 8/9 baselines are retired and .NET 10 is superseded by .NET 11 without
-duplicating the existing .NET 11 entries.
+Standard, Orchard, and database baselines each select .NET 10, 11, and 12 once.
+The .NET 8/9 baselines are retired. These versions support comparisons of
+10 vs 11 and 11 vs 12; Power BI report definitions are not stored here.
 
-Mono, dedicated Blazor/WASM and NativeAOT templates, the
-`yarp-net80` comparison, and fixed Docker/container/Minimal Todo versions are
-unchanged. EF Core's CI template overrides the shared job's framework without
-changing other consumers of that job. PR-benchmark defaults and Medium are
-not part of this migration.
+The Blazor/WASM, NativeAOT, PR-benchmark, stress, shared EF Core, and manual
+Minimal Todo project selectors also use .NET 12. ASP.NET PR component output
+paths match the net12 target. The WASM Docker job restores ASP.NET Core main's
+own SDK; its framework flag does not override the SDK inside that container.
+
+Mono runtime substitution remains on .NET 11 because Crank rejects Mono for
+.NET 12 and later; the CoreCLR entries in those matrices use .NET 12.
+The nightly container-matrix and scheduled Minimal Todo C# Docker jobs remain
+on .NET 11 until the required .NET 12 nightly SDK/ASP.NET images are published.
+Their image tags, project targets, and result labels stay aligned; the separate
+manual Minimal Todo project job uses the Crank framework override to target
+.NET 12 without those Docker images.
+
+The `yarp-net80` comparison, other fixed Docker/container versions, and Medium
+are unchanged. This migration does not change benchmark placement, scheduling,
+or deploy agents.
 
 ## PR benchmarks
 

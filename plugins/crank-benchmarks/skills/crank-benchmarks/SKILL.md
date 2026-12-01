@@ -69,7 +69,7 @@ Follow these defaults unless the user asks otherwise:
 - When the user is not on the benchmark network (or says relay), use the `-relay` twin of the profile together with `--relay` (bare `--relay` authenticates via `az login`); see `references/techempower-scenarios.md`.
 - Include exactly the profiles needed to satisfy scenario roles and machine placement.
 - Add `--json <file>` for every run meant to be compared later.
-- Use `--application.framework net10.0|net11.0` as the normal version selector; pin SDK/runtime/aspnetcore versions only when reproducing a .NET regression.
+- Use `--application.framework net10.0|net11.0|net12.0` as the normal version selector; pin SDK/runtime/aspnetcore versions only when reproducing a .NET regression.
 - When pinning versions for regressions, prefer versions confirmed in package feed indexes rather than assuming all CI build labels were published.
 - If benchmark history skips versions, fetch `.nuspec` metadata for missing versions to map to source commits before narrowing culprit changes.
 - When using a git-based benchmark source, use `--application.source.branchOrCommit <branch_name>` or `--application.source.branchOrCommit #<commit_hash>` to target specific code.

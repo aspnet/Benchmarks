@@ -34,17 +34,23 @@ parameters:
   type: object
   default:
     - displayName: "Core CLR"
+      framework: net12.0
       arguments: --property runtime=coreclr
     - displayName: "Mono - JIT"
+      framework: net11.0
       arguments: --application.useMonoRuntime jit --property runtime=mono-jit
     - displayName: "Mono - JIT preemptive"
+      framework: net11.0
       arguments: --application.useMonoRuntime jit --property runtime=mono-jit-preemptive --application.environmentVariables MONO_THREADS_SUSPEND=preemptive
     # LLVM jobs quarantined until issue is fixed https://github.com/aspnet/Benchmarks/issues/1906
     # - displayName: "Mono - LLVM JIT"
+    #   framework: net11.0
     #   arguments: --application.useMonoRuntime llvm-jit --property runtime=mono-llvm --application.environmentVariables MONO_ENV_OPTIONS=--llvm
     # - displayName: "Mono - LLVM AOT"
+    #   framework: net11.0
     #   arguments: --application.useMonoRuntime llvm-aot --application.buildTimeout 01:00:00 --property runtime=mono-aot --application.environmentVariables MONO_ENV_OPTIONS=--llvm
     # - displayName: "Mono - LLVM AOT preemptive"
+    #   framework: net11.0
     #   arguments: --application.useMonoRuntime llvm-aot --application.buildTimeout 01:00:00 --property runtime=mono-aot-preemptive --application.environmentVariables MONO_THREADS_SUSPEND=preemptive --application.environmentVariables MONO_ENV_OPTIONS=--llvm
 
 steps:
@@ -65,5 +71,5 @@ steps:
             "condition": "(${{ parameters.condition }}) && ((new Date().getUTCHours() - 7 + 24) % 24 >= 13)",
             "name": "crank",
             "timeout": "01:00:00",
-            "args": [ "${{ s.arguments }} ${{ runtime.arguments }} ${{ parameters.arguments }} --application.framework net11.0 --application.options.collectCounters true --no-metadata --no-measurements --load.options.reuseBuild true --session $(session) --description \"${{ s.displayName }} ${{ runtime.displayName }} $(System.JobDisplayName)\" --property buildId=\"$(buildId)\" --property buildNumber=\"$(buildNumber)\" --command-line-property --table MonoBenchmarks --sql SQL_CONNECTION_STRING --cert-tenant-id SQL_SERVER_TENANTID --cert-client-id SQL_SERVER_CLIENTID --cert-path SQL_SERVER_CERT_PATH --cert-sni --chart" ]
+            "args": [ "${{ s.arguments }} ${{ runtime.arguments }} ${{ parameters.arguments }} --application.framework ${{ runtime.framework }} --application.options.collectCounters true --no-metadata --no-measurements --load.options.reuseBuild true --session $(session) --description \"${{ s.displayName }} ${{ runtime.displayName }} $(System.JobDisplayName)\" --property buildId=\"$(buildId)\" --property buildNumber=\"$(buildNumber)\" --command-line-property --table MonoBenchmarks --sql SQL_CONNECTION_STRING --cert-tenant-id SQL_SERVER_TENANTID --cert-client-id SQL_SERVER_CLIENTID --cert-path SQL_SERVER_CERT_PATH --cert-sni --chart" ]
           }
