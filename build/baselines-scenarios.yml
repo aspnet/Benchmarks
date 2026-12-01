@@ -22,34 +22,28 @@ parameters:
   type: object
   default: 
   
-  - displayName: "8.0"
-    arguments: --application.framework net8.0 --property framework=net8.0
-
-  - displayName: "9.0"
-    arguments: --application.framework net9.0 --property framework=net9.0
-
   - displayName: "10.0"
     arguments: --application.framework net10.0 --property framework=net10.0 --application.noGlobalJson false
 
   - displayName: "11.0"
     arguments: --application.framework net11.0 --property framework=net11.0 --application.noGlobalJson false
 
-# Orchard Baselines (uses release/2.2 branch for net8.0 and main#eefd4a1659cd48e56b681b5bcff2cc92b349b464 for net9.0)
+  - displayName: "12.0"
+    arguments: --application.framework net12.0 --property framework=net12.0 --application.noGlobalJson false
+
+# Orchard Baselines
 - name: orchardBaselines
   type: object
   default:
 
-  - displayName: "8.0"
-    arguments: --application.framework net8.0 --property framework=net8.0 --application.source.branchOrCommit release/2.2
-
-  - displayName: "9.0"
-    arguments: --application.framework net9.0 --property framework=net9.0 --application.source.branchOrCommit main#eefd4a1659cd48e56b681b5bcff2cc92b349b464
-
   - displayName: "10.0"
     arguments: --application.framework net10.0 --property framework=net10.0 --application.noGlobalJson false
 
   - displayName: "11.0"
     arguments: --application.framework net11.0 --property framework=net11.0 --application.noGlobalJson false
+
+  - displayName: "12.0"
+    arguments: --application.framework net12.0 --property framework=net12.0 --application.noGlobalJson false
 
 # Scenarios
 - name: scenarios 
@@ -111,7 +105,7 @@ steps:
             "args": [ "${{ s.arguments }} ${{ b.arguments }} ${{ parameters.arguments }} $(azureProfile) --load.options.reuseBuild true --no-metadata --no-measurements --session $(session) --command-line-property --table BaselineBenchmarks --sql SQL_CONNECTION_STRING --cert-tenant-id SQL_SERVER_TENANTID --cert-client-id SQL_SERVER_CLIENTID --cert-path SQL_SERVER_CERT_PATH --cert-sni --chart" ]
           }
 
-# Orchard scenarios with orchard-specific baselines (release/2.2 branch for net8.0 and net9.0)
+# Orchard scenarios with orchard-specific baselines
 - ${{ each s in parameters.orchardScenarios }}:
   - ${{ each b in parameters.orchardBaselines }}:
     - task: PublishToAzureServiceBus@2

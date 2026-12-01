@@ -93,9 +93,10 @@ and every scheduled case selects one of the size profiles below.
 
 The manual-only `csharp-project` scenario still builds the same
 `src/TodoApi/TodoApi.csproj` directly with Crank (`project:` +
-`framework: net11.0` + `channel: latest`), without Docker. It retains its
-existing source, resource, port, and manual-smoke load defaults; no regular
-dispatch selects it. Direct and Docker results are different execution
+`framework: net12.0` + `channel: latest`), without Docker. The Crank framework
+override selects .NET 12 independently of the Docker project's .NET 11 default.
+It retains its existing source, resource, port, and manual-smoke load defaults;
+no regular dispatch selects it. Direct and Docker results are different execution
 paths, not interchangeable container results.
 
 ### Scheduled container resource tiers
