@@ -29,8 +29,8 @@ chosen for this comparison because each passed one local and one Arm64
 Cobalt fixed-arrival Docker smoke at both 2 CPU (3,300 events/sec) and 1 CPU
 (2,200 events/sec). For C#04 those smokes, and its independent source
 review, are **historical**: they ran against the pre-repair source. One
-2-CPU Cobalt run of this YAML's `csharp` Docker scenario has since passed
-against the repaired bytes (see Evidence limits). The repaired C#04 passed its 12
+2-CPU and one 1-CPU Cobalt run of this YAML's `csharp` Docker scenario have
+since passed against the repaired bytes (see Evidence limits). The repaired C#04 passed its 12
 local native test groups, and a static review of it still reports S05–S07
 failures (see Evidence limits); neither establishes admission or strict
 timer correctness. Go02's smokes ran against the current Go02 bytes. Across
@@ -173,11 +173,34 @@ documentation were not themselves executed.
 The source receipt is committed in dotnet-performance-tools at
 `2323de441c00ef72bf056c8082a3a83545d63dd7`,
 `skills/generated-scenario-workflow/scenarios/medium-event-pipeline/evidence/docker-option-a/benchmarks-csharp-go-cobalt-60847e34.json`.
-These are bounded integration smokes, not admission, capacity or ranking
-evidence. `csharp-native` and the `1cpu` profile have not been run.
+The same sealed export (zip SHA-256 `a8ce2c0c…`) was then run with
+`--profile 1cpu`: application 1 CPU / 1 GiB requested, helpers uncapped,
+2,200 events/sec, 1,024 VUs, 30 s warmup and 60 s measurement, with the
+Docker application on the server agent, the receiver on the client agent and
+the load on the db agent.
 
-The C#04 bytes here include the timer-ordering repair. The Cobalt run above
-is the only smoke against them; all earlier C#04 smoke results are
+- C#04 run `d7c672441e8247c1` passed: 66,001 warmup and 132,001 measurement
+  events submitted, zero dropped, 198,003 records reconciled across the
+  application and receiver, and zero rejects or sink failures. Jobs
+  server/123, client/180 and db/134 read back `Deleted`
+  (`verification.json` SHA-256 `c104109e…e54a`).
+- Go02 run `0a92c49b950a44cf` passed with the same counts. Jobs server/124,
+  client/181 and db/135 read back `Deleted` (`verification.json` SHA-256
+  `69d31151…d4`).
+- For both runs the before/after agent job lists were empty.
+- One earlier C#04 attempt, `d60c32aeda314de6`, aborted in the read-only
+  preflight on a transient Relay HTTP 500 for `/jobs/info`. Nothing was
+  submitted, and a follow-up read showed all three agents empty.
+- The same limitations as the 2-CPU runs apply: effective cgroup limits,
+  removal of the exact container and the application's drain exit code were
+  not independently observed, and receiver and load source bytes are bound
+  by the upload only.
+
+These are bounded integration smokes, not admission, capacity or ranking
+evidence. `csharp-native` has not been run.
+
+The C#04 bytes here include the timer-ordering repair. The Cobalt runs above
+are the only smokes against them; all earlier C#04 smoke results are
 historical.
 
 C#04's earlier independent source review (pre-repair) is historical. A
