@@ -24,6 +24,12 @@ C#04 timer-ordering repair (`Pipeline.cs` and an added native test group in
 `Tests/Program.cs`); every other imported file is byte-identical to the
 earlier import revision `1afa55557bea843cab901677eabd98e17f11c473`.
 
+The `dotnet-performance-tools` revisions cited in this README (`95d9fe0a`,
+`1afa5555` and `2323de44`) are local checkpoint commits. The published
+dotnet-performance-tools PR uses a clean snapshot whose history does not
+include them, so they may not be fetchable from it. The file hashes in
+`provenance.json` and `SOURCES.sha256` remain the byte-level binding.
+
 C#04 and Go02 are **not admitted or qualified representatives**. They were
 chosen for this comparison because each passed one local and one Arm64
 Cobalt fixed-arrival Docker smoke at both 2 CPU (3,300 events/sec) and 1 CPU
@@ -170,8 +176,9 @@ documentation were not themselves executed.
   the exact container or the application's drain exit code. Receiver and
   load source bytes are bound by the upload, not by a remote manifest.
 
-The source receipt is committed in dotnet-performance-tools at
-`2323de441c00ef72bf056c8082a3a83545d63dd7`,
+The source receipt was committed at local dotnet-performance-tools checkpoint
+`2323de441c00ef72bf056c8082a3a83545d63dd7` (not guaranteed fetchable from the
+published PR),
 `skills/generated-scenario-workflow/scenarios/medium-event-pipeline/evidence/docker-option-a/benchmarks-csharp-go-cobalt-60847e34.json`.
 The same sealed export (zip SHA-256 `a8ce2c0c…`) was then run with
 `--profile 1cpu`: application 1 CPU / 1 GiB requested, helpers uncapped,
