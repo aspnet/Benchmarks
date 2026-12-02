@@ -88,33 +88,9 @@ class TestSnapshots(unittest.TestCase):
                         ("12.0", "net12.0", "net12.0"),
                     ])
 
-    def test_mono_matrices_use_net12_only_for_coreclr(self):
-        for template in ("mono", "mono-database"):
-            with self.subTest(template=template):
-                with open(os.path.join(_BUILD, f"{template}-scenarios.yml"),
-                          encoding="utf-8") as f:
-                    text = f.read()
-                runtimes = re.findall(
-                    r'^    - displayName: "([^"]+)"\s*\n'
-                    r"      framework: (net\d+\.\d+)\s*\n"
-                    r"      arguments: ([^\n]+)",
-                    text, re.MULTILINE,
-                )
-                self.assertEqual(
-                    len(runtimes),
-                    len(re.findall(r"^    - displayName:", text, re.MULTILINE)),
-                )
-                self.assertIn("Core CLR", [name for name, _, _ in runtimes])
-                self.assertIn("Mono - JIT", [name for name, _, _ in runtimes])
-                for name, framework, arguments in runtimes:
-                    is_mono = "--application.useMonoRuntime" in arguments
-                    self.assertEqual(framework, "net11.0" if is_mono else "net12.0", name)
-                self.assertIn("--application.framework ${{ runtime.framework }}", text)
-
-    def test_net11_workload_selectors_are_limited_to_baselines_and_mono(self):
+    def test_net11_workload_selectors_are_limited_to_baselines(self):
         allowed = {
             "baselines-scenarios.yml", "baselines-database-scenarios.yml",
-            "mono-scenarios.yml", "mono-database-scenarios.yml",
         }
         selector = re.compile(r"\.framework\s+net11\.0\b|^\s*framework:\s*net11\.0\b",
                               re.MULTILINE)
