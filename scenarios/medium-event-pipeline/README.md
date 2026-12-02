@@ -18,8 +18,10 @@ The canonical `dotnet-performance-tools` archive owns generation, both
 15-attempt generated cohorts (v1 and v1.1, kept separate), their
 comparison, independent fixtures and all historical outcomes, including
 failed attempts. This package is deliberately much smaller: it carries only
-the two exploratory selections, C#04 and Go02, plus the shared receiver and
-load harness. No other generated attempt, cohort comparison or failure
+the two exploratory selections, C#04 and Go02, as the Docker `csharp` and
+`go` scenarios, the separate native `csharp-native` scenario built from the
+same C#04 source for daily runs, and the shared receiver and load harness.
+No other generated attempt, cohort comparison or failure
 record is duplicated here; consult the archive for those. This slice is
 imported from clean source revision
 `95d9fe0a62c1e7f9f078cdeacd5c38d318a6cdf9`, under
