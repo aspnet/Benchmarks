@@ -75,10 +75,13 @@ Application code, manifests, locks and native test sources are unchanged;
 their original line endings are preserved. Generation-era per-app READMEs
 are replaced by the current shared guide. The receiver and load components
 are copied unchanged. The Go native launcher and `apps.json` are not
-included. The two Dockerfiles under `docker/` render the archive's pinned
+included. As in `MinimalTodo`, each language directory holds its own
+`Dockerfile` and `.dockerignore` and is the build context. The two
+Dockerfiles render the archive's pinned
 `prepare_docker.py` recipe (SHA-256-pinned .NET SDK 10.0.404, golang 1.27.4
-and ASP.NET Core 10.0.15 runtime images) with the language directory as the
-build context. Each build context carries a `SOURCES.sha256` manifest of
+and ASP.NET Core 10.0.15 runtime images). Each `.dockerignore` excludes
+`Dockerfile` and `.dockerignore` from `COPY`, so they are not part of the
+verified source set. Each build context carries a `SOURCES.sha256` manifest of
 its exact tracked bytes; the Docker build stage fails unless the copied
 files match it in both content and file set, so an image can only be built
 from the source-bound bytes. Any source change must regenerate the
@@ -95,8 +98,8 @@ roles:
 
 | Scenario | Application | Use |
 | --- | --- | --- |
-| `csharp` | C#04 Docker image (`docker/csharp.Dockerfile`) | C#/Go comparison |
-| `go` | Go02 Docker image (`docker/go.Dockerfile`) | C#/Go comparison |
+| `csharp` | C#04 Docker image (`csharp/Dockerfile`) | C#/Go comparison |
+| `go` | Go02 Docker image (`go/Dockerfile`) | C#/Go comparison |
 | `csharp-native` | C#04 built and run by Crank as a project (no Docker) | Daily runs |
 
 The comparison applications run in containers on Linux, x64 or Arm64.
@@ -185,7 +188,12 @@ approved repeat) from a sealed `git archive` export of Benchmarks commit
 `60847e34fc51e14261bd23f800a3b788e6747362` uploaded with `localFolder` to all
 three roles: profile `2cpu` (2 CPU / 1 GiB requested), 3,300 events/sec,
 1,024 VUs, 30 s warmup and 60 s measurement. Later commits that change only
-documentation were not themselves executed.
+documentation were not themselves executed. A later layout-only commit moved
+`docker/csharp.Dockerfile` and `docker/go.Dockerfile` to `csharp/Dockerfile`
+and `go/Dockerfile` (Dockerfile bytes unchanged) and moved each `.dockerignore`
+into its language folder with added `Dockerfile` and `.dockerignore`
+exclusions. That relocated layout has not been executed on Cobalt or built
+since these runs.
 
 - C#04 run `1725754ee1b246a9` passed the full verifier: 99,000 warmup and
   198,001 measurement events, zero unstarted in either phase, and 297,002

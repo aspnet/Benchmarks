@@ -22,8 +22,8 @@ go build -o app-run .
 go test ./...
 go vet ./...
 Pop-Location
-docker build -f docker\csharp.Dockerfile csharp
-docker build -f docker\go.Dockerfile go
+docker build csharp
+docker build go
 ```
 
 The C# test fixture contains only the canonical lookup and valid/malformed
@@ -51,10 +51,11 @@ Send SIGTERM on Linux for graceful drain. Keep the receiver running until the
 app exits. Receiver validation checks output schema/consistency, not full
 input/output equivalence or global event-ID uniqueness.
 
-The `docker` directory holds the pinned Dockerfiles used by the `csharp`
-and `go` Crank scenarios; their build contexts are `csharp` and `go`. Each
-context's `SOURCES.sha256` lists its exact tracked files, and the build fails
-on any content or file-set difference (local build outputs are excluded by
-the per-Dockerfile `.dockerignore`). Regenerate it with `provenance.json`
+Each of `csharp` and `go` holds the pinned `Dockerfile` used by its Crank
+scenario and is that image's build context. Each context's
+`SOURCES.sha256` lists its exact tracked source files, and the build fails
+on any content or file-set difference (local build outputs, the
+`Dockerfile` and `.dockerignore` are excluded by the context's
+`.dockerignore`). Regenerate it with `provenance.json`
 whenever source changes. The
 `csharp-native` scenario builds `csharp\MediumPipeline.csproj` directly.

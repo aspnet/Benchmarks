@@ -38,7 +38,7 @@ jobs:
         branchOrCommit: "{{sourceRef}}"
         destinationFolder: app
         cacheOnAgent: false
-    dockerFile: app/src/BenchmarksApps/MediumEventPipeline/docker/csharp.Dockerfile
+    dockerFile: app/src/BenchmarksApps/MediumEventPipeline/csharp/Dockerfile
     dockerContextDirectory: app/src/BenchmarksApps/MediumEventPipeline/csharp
     dockerImageName: "medium-csharp-{{job.RunId}}"
     dockerCommand: "--urls http://0.0.0.0:{{serverPort}} --SinkUrl http://{{receiverAddress}}:{{receiverPort}} --RunIdentifier {{mediumRunId}} --Profile production"
@@ -60,7 +60,7 @@ jobs:
         branchOrCommit: "{{sourceRef}}"
         destinationFolder: app
         cacheOnAgent: false
-    dockerFile: app/src/BenchmarksApps/MediumEventPipeline/docker/go.Dockerfile
+    dockerFile: app/src/BenchmarksApps/MediumEventPipeline/go/Dockerfile
     dockerContextDirectory: app/src/BenchmarksApps/MediumEventPipeline/go
     dockerImageName: "medium-go-{{job.RunId}}"
     dockerCommand: "--listen 0.0.0.0:{{serverPort}} --sink http://{{receiverAddress}}:{{receiverPort}} --run-id {{mediumRunId}} --profile production"
