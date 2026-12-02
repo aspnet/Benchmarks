@@ -4,6 +4,7 @@ variables:
   serverPort: 5017
   receiverPort: 5018
   mediumRunId: "" # Supply a fresh 16-character lowercase hex namespace per run.
+  sourceRef: main # Pin with main#<40-hex aspnet/Benchmarks commit>; localFolder overrides it.
   rate: 3300
   vus: 1024
 
@@ -12,7 +13,7 @@ jobs:
     sources:
       app:
         repository: https://github.com/aspnet/Benchmarks.git
-        branchOrCommit: main
+        branchOrCommit: "{{sourceRef}}"
         destinationFolder: app
         cacheOnAgent: false
     project: app/src/BenchmarksApps/MediumEventPipeline/receiver/MediumReceiver.csproj
@@ -34,7 +35,7 @@ jobs:
     sources:
       app:
         repository: https://github.com/aspnet/Benchmarks.git
-        branchOrCommit: main
+        branchOrCommit: "{{sourceRef}}"
         destinationFolder: app
         cacheOnAgent: false
     dockerFile: app/src/BenchmarksApps/MediumEventPipeline/docker/csharp.Dockerfile
@@ -56,7 +57,7 @@ jobs:
     sources:
       app:
         repository: https://github.com/aspnet/Benchmarks.git
-        branchOrCommit: main
+        branchOrCommit: "{{sourceRef}}"
         destinationFolder: app
         cacheOnAgent: false
     dockerFile: app/src/BenchmarksApps/MediumEventPipeline/docker/go.Dockerfile
@@ -79,7 +80,7 @@ jobs:
     sources:
       app:
         repository: https://github.com/aspnet/Benchmarks.git
-        branchOrCommit: main
+        branchOrCommit: "{{sourceRef}}"
         destinationFolder: app
         cacheOnAgent: false
     project: app/src/BenchmarksApps/MediumEventPipeline/csharp/MediumPipeline.csproj
@@ -104,7 +105,7 @@ jobs:
     sources:
       app:
         repository: https://github.com/aspnet/Benchmarks.git
-        branchOrCommit: main
+        branchOrCommit: "{{sourceRef}}"
         destinationFolder: app
         cacheOnAgent: false
     executable: app/src/BenchmarksApps/MediumEventPipeline/load/launch_crank_k6.py

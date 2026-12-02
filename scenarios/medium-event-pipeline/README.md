@@ -30,7 +30,8 @@ Cobalt fixed-arrival Docker smoke at both 2 CPU (3,300 events/sec) and 1 CPU
 (2,200 events/sec). For C#04 those smokes, and its independent source
 review, are **historical**: they ran against the pre-repair source and have
 not been repeated for the current bytes. The repaired C#04 passed its 12
-local native test groups, which establishes neither admission nor strict
+local native test groups, and a static review of it still reports S05–S07
+failures (see Evidence limits); neither establishes admission or strict
 timer correctness. Go02's smokes ran against the current Go02 bytes. Across
 the cohort, Go01–Go05 passed both settings; C#01 and C#05 passed only 2 CPU;
 C#02 and C#03 failed 2 CPU; no Rust candidate passed a standard Docker
@@ -44,7 +45,11 @@ are copied unchanged. The Go native launcher and `apps.json` are not
 included. The two Dockerfiles under `docker/` render the archive's pinned
 `prepare_docker.py` recipe (SHA-256-pinned .NET SDK 10.0.404, golang 1.27.4
 and ASP.NET Core 10.0.15 runtime images) with the language directory as the
-build context. Empty parent MSBuild files isolate the receiver from
+build context. Each build context carries a `SOURCES.sha256` manifest of
+its exact tracked bytes; the Docker build stage fails unless the copied
+files match it in both content and file set, so an image can only be built
+from the source-bound bytes. Any source change must regenerate the
+manifest and `provenance.json` together. Empty parent MSBuild files isolate the receiver from
 repository-wide build settings. The C# fixture (`csharp/Tests/fixtures.json`)
 is a projection of only the lookup and `validEvents`/`malformedEvents`
 input/expected data, without campaign metadata.
@@ -123,9 +128,9 @@ needed. Docker scenarios require Docker on the application agent.
 Before merge, add `--receiver.sources.app.localFolder <checkout>`,
 `--application.sources.app.localFolder <checkout>` and
 `--load.sources.app.localFolder <checkout>` to upload the current checkout.
-Otherwise each role clones `aspnet/Benchmarks` `main`; exact commits require
-the normal `--<role>.sources.app.branchOrCommit "#<full-sha>"` override on
-**all three roles**. `--debug <session-output.json>` resolves configuration
+Otherwise every role clones `aspnet/Benchmarks` at the `sourceRef` variable
+(default `main`); pin all roles to one commit with
+`--variable sourceRef=main#<full-40-hex-sha>`. `--debug <session-output.json>` resolves configuration
 without submitting jobs (the controller may probe specified endpoints).
 Explicit `selfContained false` overrides avoid the installed controller's
 framework-dependent/portable-lock mismatch. Port overrides must keep the
@@ -146,10 +151,17 @@ The C#04 bytes here include the timer-ordering repair. No smoke, Docker or
 native, has run against them, so all earlier C#04 smoke results are
 historical.
 
-C#04's earlier independent source review (pre-repair, historical) reported
-S05–S07 failures; no review of the repaired source exists. Full 55-case
-live coverage, S01–S08 admission and a complete current-source independent
-review remain unproven. An independent static review of current Go02 reports
+C#04's earlier independent source review (pre-repair) is historical. A
+separate-agent static review of the repaired source (DPT revision
+`95d9fe0a`, review manifest SHA-256
+`1979c1deb8a8a27f3befcb6d2a771bc5ceeb0db5ccd9962faeac746a0894f890`) reports S01–S04 passing
+within source scope, S05–S07 failing and S08 unknown, with no live cases
+run. Findings include a check-to-append preemption gap and an early
+first-record clock (S05), timestamp/ACK-timeout ordering gaps (S06), and
+drain-clock and bounded-exit gaps (S07). It reviewed the archive packet, not
+this integration, and is not an independent human review. Full 55-case
+live coverage, S01–S08 admission and an independent human review remain
+unproven. An independent static review of current Go02 reports
 S01–S04 passing within a bounded scope, S05/S06 failing and S07/S08 unknown;
 findings include 10-digit batch-counter exhaustion, unaccounted intake
 outcomes if body-deadline setup/reset fails, and unproven bounded process

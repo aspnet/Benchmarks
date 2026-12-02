@@ -52,5 +52,9 @@ app exits. Receiver validation checks output schema/consistency, not full
 input/output equivalence or global event-ID uniqueness.
 
 The `docker` directory holds the pinned Dockerfiles used by the `csharp`
-and `go` Crank scenarios; their build contexts are `csharp` and `go`. The
+and `go` Crank scenarios; their build contexts are `csharp` and `go`. Each
+context's `SOURCES.sha256` lists its exact tracked files, and the build fails
+on any content or file-set difference (local build outputs are excluded by
+the per-Dockerfile `.dockerignore`). Regenerate it with `provenance.json`
+whenever source changes. The
 `csharp-native` scenario builds `csharp\MediumPipeline.csproj` directly.

@@ -156,21 +156,33 @@
       "file": "docker/csharp.Dockerfile",
       "source": "operator/prepare_docker.py",
       "sourceSha256": "ecda52458d0c68fdec3c202117e7b5f8d0b645929ca380bdd47147ce4acb04e5",
-      "sha256": "b4ad54cee433a71121e71f7e449bac4f3bc7a4443da1c38393ba0ac072b65d0b",
-      "change": "Render the pinned csharp- recipe for MediumPipeline; the build context is the csharp directory, so the source copy is COPY . ./ instead of COPY source/ ./."
+      "sha256": "ae06e5271cb55e05ee746f9d4194df87c01ece2ac0fd50e04fcfe3cda1f463a7",
+      "change": "Render the pinned csharp- recipe for MediumPipeline; the build context is the csharp directory, so the source copy is COPY . ./ instead of COPY source/ ./. The build stage then verifies the context against SOURCES.sha256 (content and exact file set) before building."
     },
     {
       "file": "docker/go.Dockerfile",
       "source": "operator/prepare_docker.py",
       "sourceSha256": "ecda52458d0c68fdec3c202117e7b5f8d0b645929ca380bdd47147ce4acb04e5",
-      "sha256": "1c432d98f0e9bd3116dd3b6d2bdd9c20ed59690c168ad66e70f81a7fa2f99f1f",
-      "change": "Render the pinned go- recipe; the build context is the go directory, so the source copy is COPY . ./ instead of COPY source/ ./."
+      "sha256": "b68b445b64cfac9d5a0e5b4cc1ea046f76a43cc9e16e29135a430049b2d4ccb5",
+      "change": "Render the pinned go- recipe; the build context is the go directory, so the source copy is COPY . ./ instead of COPY source/ ./. The build stage then verifies the context against SOURCES.sha256 (content and exact file set) before building."
     },
     {
       "file": "csharp/Tests/fixtures.json",
       "source": "fixtures-v1.1.json",
       "sourceSha256": "b9ad1d77b34f59435fe0a84d8f41809cde4fc6530207581941f96e20924f6dc5",
       "change": "Project lookup and validEvents/malformedEvents input and expected data only."
+    },
+    {
+      "file": "csharp/SOURCES.sha256",
+      "source": "csharp files in this table plus derived csharp files",
+      "sha256": "1a919a6eb5ed9d247c512ccd729ca13cf0bb3ce0b89d4d335df8e0fdc9a4f042",
+      "change": "Generated sha256sum manifest of every tracked file in the csharp Docker build context."
+    },
+    {
+      "file": "go/SOURCES.sha256",
+      "source": "go files in this table plus derived go files",
+      "sha256": "d5264a883ee259c4c2a6121c21fbef0a8283bb4c9c8f87f803a19961a33b50b5",
+      "change": "Generated sha256sum manifest of every tracked file in the go Docker build context."
     }
   ]
 }
