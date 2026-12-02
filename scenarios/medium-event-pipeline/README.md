@@ -206,14 +206,18 @@ export of Benchmarks commit `26d231c11ab04bb0921c7612f67aaf8a9dc5ae2b`
 The native C#04 application ran on the server agent, the receiver on the
 client agent and the load on the db agent.
 
-- Run `39855024bd5e7547` passed: 99,001 warmup and 198,001 measurement events
+- Run `39855024bd5e7547` completed and reconciled: 99,001 warmup and 198,001 measurement events
   submitted and accepted, zero capacity rejects, unexpected responses, script
   errors or dropped iterations. The application and receiver each reconciled
   297,003 records including prewarm, with zero sink failures or drops.
 - Load-side intake latency in measurement was p50 0.28 ms, p95 0.41 ms and
   p99 1.81 ms. These are HTTP intake times, not end-to-end pipeline latency.
 - Jobs server/140, client/196 and db/147 read back `Deleted`. All three agents
-  were empty before submission.
+  were empty before submission, but at the after-check a foreign run
+  (server/141, client/197, db/148) was active on all three. Its higher job IDs
+  show it was submitted after these jobs, but no saved timestamp shows it
+  started after this run ended. Strict isolation, and therefore
+  comparability, is inconclusive.
 - An earlier attempt, `ab699b0f1ce4095d`, failed before any job was submitted
   because the Crank controller could not find the Azure CLI. The retry used a
   process-local `PATH`.
