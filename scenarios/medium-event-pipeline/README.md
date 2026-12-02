@@ -28,8 +28,9 @@ C#04 and Go02 are **not admitted or qualified representatives**. They were
 chosen for this comparison because each passed one local and one Arm64
 Cobalt fixed-arrival Docker smoke at both 2 CPU (3,300 events/sec) and 1 CPU
 (2,200 events/sec). For C#04 those smokes, and its independent source
-review, are **historical**: they ran against the pre-repair source and have
-not been repeated for the current bytes. The repaired C#04 passed its 12
+review, are **historical**: they ran against the pre-repair source. One
+2-CPU Cobalt run of this YAML's `csharp` Docker scenario has since passed
+against the repaired bytes (see Evidence limits). The repaired C#04 passed its 12
 local native test groups, and a static review of it still reports S05–S07
 failures (see Evidence limits); neither establishes admission or strict
 timer correctness. Go02's smokes ran against the current Go02 bytes. Across
@@ -142,13 +143,40 @@ typed `--application.port` / `--receiver.port` and matching `serverPort` /
 The smokes behind this comparison used Docker images built from the same
 pinned recipe by the archive's preparation script, with Crank's published
 k6 binary driven by the custom fixed-arrival adapter, not the stock Crank k6
-wrapper. They did **not** exercise this Crank YAML; these Crank scenarios,
-including `csharp-native`, have not yet been run for C#04 or Go02. Each
-passing smoke is a single short run, not a repeated measurement, and no
-CPU-utilization target is claimed.
+wrapper. They did **not** exercise this Crank YAML. Each passing smoke is a
+single short run, not a repeated measurement, and no CPU-utilization target
+is claimed.
 
-The C#04 bytes here include the timer-ordering repair. No smoke, Docker or
-native, has run against them, so all earlier C#04 smoke results are
+The `csharp` and `go` Docker scenarios in this YAML were later run once each
+on Arm64 Cobalt from a sealed `git archive` export of Benchmarks commit
+`60847e34fc51e14261bd23f800a3b788e6747362` uploaded with `localFolder` to all
+three roles: profile `2cpu` (2 CPU / 1 GiB requested), 3,300 events/sec,
+1,024 VUs, 30 s warmup and 60 s measurement. Later commits that change only
+documentation were not themselves executed.
+
+- C#04 run `1725754ee1b246a9` passed the full verifier: 99,000 warmup and
+  198,001 measurement events, zero unstarted in either phase, and 297,002
+  sink acknowledgments including prewarm.
+- Go02 run `0e6020af275547b1` is inconclusive: an unknown job was running on
+  the receiver host at its after-check. Its counters reconciled and its own
+  submitted jobs were deleted. One user-approved repeat, run
+  `5387ef167f494f3d`, passed the full verifier: 99,001 warmup and 198,001
+  measurement events, zero unstarted, and 297,003 sink acknowledgments
+  including prewarm.
+- For both passing runs the before/after agent job lists were empty and all
+  three submitted jobs read back `Deleted`.
+- Neither run independently observed the effective cgroup limits, removal of
+  the exact container or the application's drain exit code. Receiver and
+  load source bytes are bound by the upload, not by a remote manifest.
+
+The source receipt is committed in dotnet-performance-tools at
+`2323de441c00ef72bf056c8082a3a83545d63dd7`,
+`skills/generated-scenario-workflow/scenarios/medium-event-pipeline/evidence/docker-option-a/benchmarks-csharp-go-cobalt-60847e34.json`.
+These are bounded integration smokes, not admission, capacity or ranking
+evidence. `csharp-native` and the `1cpu` profile have not been run.
+
+The C#04 bytes here include the timer-ordering repair. The Cobalt run above
+is the only smoke against them; all earlier C#04 smoke results are
 historical.
 
 C#04's earlier independent source review (pre-repair) is historical. A
