@@ -28,7 +28,10 @@ The `dotnet-performance-tools` revisions cited in this README (`95d9fe0a`,
 `1afa5555` and `2323de44`) are local checkpoint commits. The published
 dotnet-performance-tools PR uses a clean snapshot whose history does not
 include them, so they may not be fetchable from it. The file hashes in
-`provenance.json` and `SOURCES.sha256` remain the byte-level binding.
+`provenance.json` and `SOURCES.sha256` remain the byte-level binding. The
+accessible snapshot for the Docker receipts and qualification summary is
+commit `1c9a43f24bad43c9027dbeca8c99986c9e809997` on the dotnet-performance-tools
+draft PR 69377.
 
 C#04 and Go02 are **not admitted or qualified representatives**. They were
 chosen for this comparison because each passed one local and one Arm64
@@ -176,9 +179,10 @@ documentation were not themselves executed.
   the exact container or the application's drain exit code. Receiver and
   load source bytes are bound by the upload, not by a remote manifest.
 
-The source receipt was committed at local dotnet-performance-tools checkpoint
-`2323de441c00ef72bf056c8082a3a83545d63dd7` (not guaranteed fetchable from the
-published PR),
+The source receipt was originally committed at local dotnet-performance-tools
+checkpoint `2323de441c00ef72bf056c8082a3a83545d63dd7` (not guaranteed
+fetchable from the published PR). It is available in the clean snapshot
+`1c9a43f24bad43c9027dbeca8c99986c9e809997` (draft PR 69377) at
 `skills/generated-scenario-workflow/scenarios/medium-event-pipeline/evidence/docker-option-a/benchmarks-csharp-go-cobalt-60847e34.json`.
 The same sealed export (zip SHA-256 `a8ce2c0c…`) was then run with
 `--profile 1cpu`: application 1 CPU / 1 GiB requested, helpers uncapped,
