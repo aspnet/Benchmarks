@@ -125,13 +125,13 @@ internal class NetworkStreamBenchmarkClient : BenchmarkClient<NetworkStreamClien
 
     private static async Task<ReadWriteMetrics> ReadWriteScenario(NetworkStreamClientConnection connection, NetworkStreamClientOptions options)
     {
-        await using var s = await connection.EstablishStreamAsync(options).ConfigureAwait(false);
+        await using var stream = await connection.EstablishStreamAsync(options).ConfigureAwait(false);
 
         // spawn the reading and writing tasks on the thread pool, note that if we were to use
         //     var writeTask = WritingTask(stream, options.SendBufferSize);
         // then it could end up writing a lot of data until it finally suspended control back to this function.
-        var writeTask = Task.Run(() => WritingTask(s, options.SendBufferSize));
-        var readTask = Task.Run(() => ReadingTask(s, options.ReceiveBufferSize));
+        var writeTask = Task.Run(() => WritingTask(stream, options.SendBufferSize));
+        var readTask = Task.Run(() => ReadingTask(stream, options.ReceiveBufferSize));
 
         await Task.WhenAll(writeTask, readTask).ConfigureAwait(false);
         return new ReadWriteMetrics(BytesReadPerSecond: await readTask, BytesWrittenPerSecond: await writeTask);

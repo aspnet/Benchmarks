@@ -1,6 +1,7 @@
 ﻿// Copyright (c) .NET Foundation. All rights reserved.
 // Licensed under the Apache License, Version 2.0. See License.txt in the project root for license information.
 
+using System.Diagnostics;
 using System.Net.Quic;
 
 namespace System.Net.Benchmarks.Tls.QuicBenchmark;
@@ -21,5 +22,27 @@ internal class QuicClientConnection(QuicConnection _connection) : ITlsBenchmarkC
         return stream;
     }
 
+    public void CompleteStreamWrites(Stream stream)
+    {
+        Debug.Assert(stream is QuicStream);
+        var quicStream = (QuicStream)stream;
+        quicStream.CompleteWrites();
+    }
+
     public ValueTask DisposeAsync() => _connection.DisposeAsync();
+
+    public async Task DrainStreamAsync(Stream stream, bool discard = true)
+    {
+        var buffer = new byte[512];
+
+        int bytesRead;
+        do
+        {
+            bytesRead = await stream.ReadAsync(buffer).ConfigureAwait(false);
+            if (bytesRead > 0 && !discard)
+            {
+                throw new Exception("Received unexpected data.");
+            }
+        } while (bytesRead > 0);
+    }
 }
