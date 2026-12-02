@@ -1,5 +1,5 @@
 {
-  "sourceRevision": "1afa55557bea843cab901677eabd98e17f11c473",
+  "sourceRevision": "95d9fe0a62c1e7f9f078cdeacd5c38d318a6cdf9",
   "sourceRoot": "skills/generated-scenario-workflow/scenarios/medium-event-pipeline",
   "specificationSha256": "c1c847589aa5b758d504a227027ac9742a8116d646698de42d57670c5b79532d",
   "files": [
@@ -41,7 +41,7 @@
     {
       "file": "csharp/Pipeline.cs",
       "source": "campaigns/medium-stable-v1.1-20261022/outputs/csharp-04/Pipeline.cs",
-      "sha256": "c383e8e295e5310bc6d5b5c6f9174fb9eae759e456b6ec1bc95f9477e7b5a576"
+      "sha256": "9c6f6f9c8662fcb86d7c39364d9c59b5933e6efd90403c676398e88d9d5e8b14"
     },
     {
       "file": "csharp/Program.cs",
@@ -56,7 +56,7 @@
     {
       "file": "csharp/Tests/Program.cs",
       "source": "campaigns/medium-stable-v1.1-20261022/outputs/csharp-04/Tests/Program.cs",
-      "sha256": "13b233aa7a377c0897e039791f506c984114c4e47eab3e9721c4fdb8cf76097f"
+      "sha256": "210d7d99e55567505a46832e2f4f2f0175e0af973303ca1c2d2d1d2a67b8720c"
     },
     {
       "file": "csharp/Tests/Tests.csproj",
@@ -127,12 +127,6 @@
       "sha256": "e29e480820fbcc7d987836cd90e91d8615a163343f8f4fab2ecbf7fddd4c6325"
     },
     {
-      "file": "launch_native.py",
-      "source": "operator/launch_native.py",
-      "sourceSha256": "967a39973170edf40ee5214b43e7c87e03684a7e90b785150b2bc25eced0c66d",
-      "sha256": "aebf02f4b88772772aadeadb0df1c5984eee11b8cae03815cbecce9e696d6f9c"
-    },
-    {
       "file": "load/launch_load.py",
       "source": "operator/launch_load.py",
       "sourceSha256": "ffb3da9b62f1942128cfc027d17fce60f250e2f14cb2defab79ec3f1bc7f8a39",
@@ -159,10 +153,18 @@
   ],
   "derived": [
     {
-      "file": "apps.json",
-      "source": "operator/apps.json",
-      "sourceSha256": "4d8b9a5701a5b87ece1cdc0c50182df93eb262ee2ec07b1bb82fe9b31ef94b79",
-      "change": "Keep only the Go02 launcher entry."
+      "file": "docker/csharp.Dockerfile",
+      "source": "operator/prepare_docker.py",
+      "sourceSha256": "ecda52458d0c68fdec3c202117e7b5f8d0b645929ca380bdd47147ce4acb04e5",
+      "sha256": "b4ad54cee433a71121e71f7e449bac4f3bc7a4443da1c38393ba0ac072b65d0b",
+      "change": "Render the pinned csharp- recipe for MediumPipeline; the build context is the csharp directory, so the source copy is COPY . ./ instead of COPY source/ ./."
+    },
+    {
+      "file": "docker/go.Dockerfile",
+      "source": "operator/prepare_docker.py",
+      "sourceSha256": "ecda52458d0c68fdec3c202117e7b5f8d0b645929ca380bdd47147ce4acb04e5",
+      "sha256": "1c432d98f0e9bd3116dd3b6d2bdd9c20ed59690c168ad66e70f81a7fa2f99f1f",
+      "change": "Render the pinned go- recipe; the build context is the go directory, so the source copy is COPY . ./ instead of COPY source/ ./."
     },
     {
       "file": "csharp/Tests/fixtures.json",

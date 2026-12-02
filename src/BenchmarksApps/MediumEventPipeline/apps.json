@@ -1,5 +1,0 @@
-{
-  "go-02": {
-    "arguments": ["--listen", "{address}", "--sink", "{sink}", "--run-id", "{run}", "--profile", "production"]
-  }
-}

@@ -22,16 +22,16 @@ go build -o app-run .
 go test ./...
 go vet ./...
 Pop-Location
-python -B -m unittest discover -s . -p test_launcher.py
+docker build -f docker\csharp.Dockerfile csharp
+docker build -f docker\go.Dockerfile go
 ```
 
 The C# test fixture contains only the canonical lookup and valid/malformed
 event examples; campaign workflow metadata and evidence are not included.
 Native tests exercise their own correctness controls; they are not
 independent certification. Linux-only Go signal tests require Linux. The
-pinned fallback toolchain used by the Crank launcher is Go 1.27.4; an
-existing `go` on PATH takes precedence, so record tool versions when
-comparing results.
+Docker images pin Go 1.27.4; record tool versions when comparing results
+built outside them.
 
 ## Local run
 
@@ -51,8 +51,6 @@ Send SIGTERM on Linux for graceful drain. Keep the receiver running until the
 app exits. Receiver validation checks output schema/consistency, not full
 input/output equivalence or global event-ID uniqueness.
 
-`launch_native.py` is the Linux Crank entrypoint for Go. It uses `apps.json`
-for Go02's arguments, builds inside `go` and replaces itself with the native
-process. When needed it downloads a size-bounded, SHA-256-verified official
-Go toolchain into the job directory, not a global installation. It requires
-Python 3.12+.
+The `docker` directory holds the pinned Dockerfiles used by the `csharp`
+and `go` Crank scenarios; their build contexts are `csharp` and `go`. The
+`csharp-native` scenario builds `csharp\MediumPipeline.csproj` directly.

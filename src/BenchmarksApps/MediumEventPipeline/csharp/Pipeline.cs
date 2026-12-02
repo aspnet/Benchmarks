@@ -24,6 +24,7 @@ public sealed class Pipeline : IHostedService, IDisposable
     private readonly TaskCompletionSource intakeIdle = new(TaskCreationOptions.RunContinuationsAsynchronously);
     private readonly HttpClient client;
     private readonly Task? correctnessOnlyWorkerGate;
+    private readonly Func<Task>? correctnessOnlyBeforeAppend;
     private readonly int envelopeBytes;
     private Task completion = Task.CompletedTask;
     private Task? drainTask;
@@ -33,13 +34,15 @@ public sealed class Pipeline : IHostedService, IDisposable
     private bool finalLogged;
     private long batchSequence;
 
-    public Pipeline(Settings settings, Task? correctnessOnlyWorkerGate = null)
+    public Pipeline(Settings settings, Task? correctnessOnlyWorkerGate = null,
+        Func<Task>? correctnessOnlyBeforeAppend = null)
     {
         this.settings = settings;
         profile = settings.Profile;
-        if (correctnessOnlyWorkerGate != null && profile != Profile.Fixture)
-            throw new ArgumentException("The correctness-only worker gate requires the fixture profile.");
+        if ((correctnessOnlyWorkerGate != null || correctnessOnlyBeforeAppend != null) && profile != Profile.Fixture)
+            throw new ArgumentException("Correctness-only worker controls require the fixture profile.");
         this.correctnessOnlyWorkerGate = correctnessOnlyWorkerGate;
+        this.correctnessOnlyBeforeAppend = correctnessOnlyBeforeAppend;
         intake = new(profile.Intake, profile.Intake);
         queue = Channel.CreateBounded<QueuedEvent>(new BoundedChannelOptions(profile.Queue)
         {
@@ -189,7 +192,10 @@ public sealed class Pipeline : IHostedService, IDisposable
                 {
                     var output = Contract.Enrich(item!.Input);
                     var encoded = JsonSerializer.SerializeToUtf8Bytes(output, Contract.Json);
-                    if (records.Count > 0 && bytes + 1 + encoded.Length > profile.BatchBytes)
+                    if (records.Count > 0 && correctnessOnlyBeforeAppend != null)
+                        await correctnessOnlyBeforeAppend().WaitAsync(abort.Token);
+                    if (records.Count > 0 && (bytes + 1 + encoded.Length > profile.BatchBytes ||
+                        IsDraining || Stopwatch.GetElapsedTime(firstAt).TotalMilliseconds >= profile.FlushMs))
                     {
                         if (!await FlushAsync(records)) return;
                         bytes = envelopeBytes;

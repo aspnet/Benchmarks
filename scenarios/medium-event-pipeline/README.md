@@ -17,25 +17,34 @@ Sources and native test instructions are in
 The canonical `dotnet-performance-tools` archive owns generation, the full
 15-app cohort, independent fixtures and all historical results. This slice is
 imported from clean source revision
-`1afa55557bea843cab901677eabd98e17f11c473`, under
+`95d9fe0a62c1e7f9f078cdeacd5c38d318a6cdf9`, under
 `skills/generated-scenario-workflow/scenarios/medium-event-pipeline`,
-campaign `medium-stable-v1.1-20261022`.
+campaign `medium-stable-v1.1-20261022`. That revision includes a narrow
+C#04 timer-ordering repair (`Pipeline.cs` and an added native test group in
+`Tests/Program.cs`); every other imported file is byte-identical to the
+earlier import revision `1afa55557bea843cab901677eabd98e17f11c473`.
 
 C#04 and Go02 are **not admitted or qualified representatives**. They were
 chosen for this comparison because each passed one local and one Arm64
 Cobalt fixed-arrival Docker smoke at both 2 CPU (3,300 events/sec) and 1 CPU
-(2,200 events/sec) against the imported source. Across the cohort, Go01–Go05
-passed both settings; C#01 and C#05 passed only 2 CPU; C#02 and C#03 failed
-2 CPU; no Rust candidate passed a standard Docker smoke, so Rust is omitted.
-None of this is a language ranking.
+(2,200 events/sec). For C#04 those smokes, and its independent source
+review, are **historical**: they ran against the pre-repair source and have
+not been repeated for the current bytes. The repaired C#04 passed its 12
+local native test groups, which establishes neither admission nor strict
+timer correctness. Go02's smokes ran against the current Go02 bytes. Across
+the cohort, Go01–Go05 passed both settings; C#01 and C#05 passed only 2 CPU;
+C#02 and C#03 failed 2 CPU; no Rust candidate passed a standard Docker
+smoke, so Rust is omitted. None of this is a language ranking.
 
 [`provenance.json`](provenance.json) binds the imported source bytes.
 Application code, manifests, locks and native test sources are unchanged;
 their original line endings are preserved. Generation-era per-app READMEs
 are replaced by the current shared guide. The receiver and load components
-are copied unchanged. Integration-only changes narrow `apps.json` to Go02 and
-make `launch_native.py` a Go-only launcher that locates the sibling `go`
-directory. Empty parent MSBuild files isolate the receiver from
+are copied unchanged. The Go native launcher and `apps.json` are not
+included. The two Dockerfiles under `docker/` render the archive's pinned
+`prepare_docker.py` recipe (SHA-256-pinned .NET SDK 10.0.404, golang 1.27.4
+and ASP.NET Core 10.0.15 runtime images) with the language directory as the
+build context. Empty parent MSBuild files isolate the receiver from
 repository-wide build settings. The C# fixture (`csharp/Tests/fixtures.json`)
 is a projection of only the lookup and `validEvents`/`malformedEvents`
 input/expected data, without campaign metadata.
@@ -43,14 +52,25 @@ input/expected data, without campaign metadata.
 ## Crank scenarios and resources
 
 [`medium-event-pipeline.benchmarks.yml`](medium-event-pipeline.benchmarks.yml)
-defines `csharp` and `go`. Each has `receiver`, `application` and
-`load` roles. All run directly on Linux, x64 or Arm64; .NET uses SDK
-10.0.404 / `net10.0`, preserving the admitted source rather than migrating
-frameworks. No existing scenario or scheduled pipeline is changed.
+defines three scenarios, each with `receiver`, `application` and `load`
+roles:
 
-C#04 logs only warnings, so its job has no `readyStateText`; Crank waits
-for the application port instead. Go02 readiness uses its `listening=`
-startup line.
+| Scenario | Application | Use |
+| --- | --- | --- |
+| `csharp` | C#04 Docker image (`docker/csharp.Dockerfile`) | C#/Go comparison |
+| `go` | Go02 Docker image (`docker/go.Dockerfile`) | C#/Go comparison |
+| `csharp-native` | C#04 built and run by Crank as a project (no Docker) | Daily runs |
+
+The comparison applications run in containers on Linux, x64 or Arm64.
+Crank starts them with `--network host`, maps the profile CPU quota and
+memory limit to `--cpu-quota`/`--memory`, and passes `--stop-timeout 15`.
+The receiver and load roles are native harness processes in every scenario.
+.NET uses SDK 10.0.404 / `net10.0`, preserving the imported source rather
+than migrating frameworks. No existing scenario or scheduled pipeline is
+changed.
+
+Readiness in every scenario uses Crank's `/healthz` probe on the application
+port, as in the smoke configuration (C#04 logs only warnings).
 
 | Profile | App CPU quota (cores) | App memory | Offered events/sec |
 | --- | --- | --- | --- |
@@ -98,7 +118,8 @@ crank --config scenarios\medium-event-pipeline\medium-event-pipeline.benchmarks.
   --application.selfContained false --receiver.selfContained false --load.selfContained false
 ```
 
-Use `--scenario go` and `--profile 1cpu` as needed.
+Use `--scenario go`, `--scenario csharp-native` and `--profile 1cpu` as
+needed. Docker scenarios require Docker on the application agent.
 Before merge, add `--receiver.sources.app.localFolder <checkout>`,
 `--application.sources.app.localFolder <checkout>` and
 `--load.sources.app.localFolder <checkout>` to upload the current checkout.
@@ -113,14 +134,20 @@ typed `--application.port` / `--receiver.port` and matching `serverPort` /
 
 ## Evidence limits
 
-The smokes behind this comparison used Docker containers built by the
-archive's preparation script with Crank's published k6 binary driven by the
-custom fixed-arrival adapter, not the stock Crank k6 wrapper. They did
-**not** exercise this Crank YAML; these Crank scenarios have not yet been
-run for C#04 or Go02. Each passing smoke is a single short run, not a
-repeated measurement, and no CPU-utilization target is claimed.
+The smokes behind this comparison used Docker images built from the same
+pinned recipe by the archive's preparation script, with Crank's published
+k6 binary driven by the custom fixed-arrival adapter, not the stock Crank k6
+wrapper. They did **not** exercise this Crank YAML; these Crank scenarios,
+including `csharp-native`, have not yet been run for C#04 or Go02. Each
+passing smoke is a single short run, not a repeated measurement, and no
+CPU-utilization target is claimed.
 
-C#04's independent source review reports S05–S07 failures; full 55-case
+The C#04 bytes here include the timer-ordering repair. No smoke, Docker or
+native, has run against them, so all earlier C#04 smoke results are
+historical.
+
+C#04's earlier independent source review (pre-repair, historical) reported
+S05–S07 failures; no review of the repaired source exists. Full 55-case
 live coverage, S01–S08 admission and a complete current-source independent
 review remain unproven. An independent static review of current Go02 reports
 S01–S04 passing within a bounded scope, S05/S06 failing and S07/S08 unknown;

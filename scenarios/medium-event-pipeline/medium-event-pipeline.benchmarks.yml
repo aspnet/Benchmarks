@@ -29,7 +29,53 @@ jobs:
     options:
       requiredOperatingSystem: linux
 
+  # Comparison app jobs: source-bound Docker images, same pinned recipe as the smokes.
   medium-csharp:
+    sources:
+      app:
+        repository: https://github.com/aspnet/Benchmarks.git
+        branchOrCommit: main
+        destinationFolder: app
+        cacheOnAgent: false
+    dockerFile: app/src/BenchmarksApps/MediumEventPipeline/docker/csharp.Dockerfile
+    dockerContextDirectory: app/src/BenchmarksApps/MediumEventPipeline/csharp
+    dockerImageName: "medium-csharp-{{job.RunId}}"
+    dockerCommand: "--urls http://0.0.0.0:{{serverPort}} --SinkUrl http://{{receiverAddress}}:{{receiverPort}} --RunIdentifier {{mediumRunId}} --Profile production"
+    arguments: "--stop-timeout 15"
+    port: 5017
+    path: /healthz
+    cpuLimitRatio: 2
+    memoryLimitInBytes: 1073741824
+    timeout: 1800
+    buildTimeout: "00:10:00"
+    startTimeout: "00:05:00"
+    options:
+      requiredOperatingSystem: linux
+
+  medium-go:
+    sources:
+      app:
+        repository: https://github.com/aspnet/Benchmarks.git
+        branchOrCommit: main
+        destinationFolder: app
+        cacheOnAgent: false
+    dockerFile: app/src/BenchmarksApps/MediumEventPipeline/docker/go.Dockerfile
+    dockerContextDirectory: app/src/BenchmarksApps/MediumEventPipeline/go
+    dockerImageName: "medium-go-{{job.RunId}}"
+    dockerCommand: "--listen 0.0.0.0:{{serverPort}} --sink http://{{receiverAddress}}:{{receiverPort}} --run-id {{mediumRunId}} --profile production"
+    arguments: "--stop-timeout 15"
+    port: 5017
+    path: /healthz
+    cpuLimitRatio: 2
+    memoryLimitInBytes: 1073741824
+    timeout: 1800
+    buildTimeout: "00:10:00"
+    startTimeout: "00:05:00"
+    options:
+      requiredOperatingSystem: linux
+
+  # Native C# option for daily runs: Crank builds and runs the project directly (no Docker).
+  medium-csharp-native:
     sources:
       app:
         repository: https://github.com/aspnet/Benchmarks.git
@@ -51,31 +97,6 @@ jobs:
     timeout: 1800
     buildTimeout: "00:10:00"
     startTimeout: "00:05:00"
-    options:
-      requiredOperatingSystem: linux
-
-  medium-native:
-    sources:
-      app:
-        repository: https://github.com/aspnet/Benchmarks.git
-        branchOrCommit: main
-        destinationFolder: app
-        cacheOnAgent: false
-    executable: app/src/BenchmarksApps/MediumEventPipeline/launch_native.py
-    noBuild: true
-    selfContained: false
-    arguments: ""
-    port: 5017
-    path: /healthz
-    cpuLimitRatio: 2
-    memoryLimitInBytes: 1073741824
-    timeout: 1800
-    buildTimeout: "00:10:00"
-    startTimeout: "00:15:00"
-    environmentVariables:
-      MEDIUM_LISTEN: "http://0.0.0.0:{{job.Port}}"
-      MEDIUM_SINK: "http://{{receiverAddress}}:{{receiverPort}}"
-      MEDIUM_RUN: "{{mediumRunId}}"
     options:
       requiredOperatingSystem: linux
 
@@ -125,11 +146,11 @@ scenarios:
     load: {job: medium-load}
   go:
     receiver: {job: medium-receiver}
-    application:
-      job: medium-native
-      readyStateText: "listening="
-      environmentVariables:
-        MEDIUM_APP: go-02
+    application: {job: medium-go}
+    load: {job: medium-load}
+  csharp-native:
+    receiver: {job: medium-receiver}
+    application: {job: medium-csharp-native}
     load: {job: medium-load}
 
 profiles:

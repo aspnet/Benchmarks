@@ -36,6 +36,7 @@ internal static class Program
             ("concurrent conflicting UUID reservation", Conflicts),
             ("production serialized-byte cap", ByteCap),
             ("exact serialized-byte flush", ExactByteFlush),
+            ("expired partial batch precedes a later record", ExpiredBatchBeforeAppend),
             ("normal host run loop and clean/incomplete exit status", RunLoop)
         };
         foreach (var test in tests)
@@ -45,6 +46,51 @@ internal static class Program
         }
         Console.WriteLine($"PASS {tests.Length} independent local test groups (not external qualification)");
         return 0;
+    }
+
+    private static async Task ExpiredBatchBeforeAppend()
+    {
+        await using var sink = await TestSink.Start();
+        var rejectedProductionHook = false;
+        try
+        {
+            using var invalid = new Pipeline(new Settings(Profile.Production, new Uri(sink.Url + "/batches"), "timer-order"),
+                correctnessOnlyBeforeAppend: () => Task.CompletedTask);
+        }
+        catch (ArgumentException) { rejectedProductionHook = true; }
+        Check.That(rejectedProductionHook, "The timer test hook must not run in production");
+        var arrived = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        using var pipeline = new Pipeline(new Settings(Profile.Fixture, new Uri(sink.Url + "/batches"), "timer-order"),
+            correctnessOnlyBeforeAppend: () =>
+            {
+                arrived.TrySetResult();
+                return release.Task;
+            });
+        await pipeline.StartAsync(CancellationToken.None);
+        try
+        {
+            Check.That(pipeline.Enter() == IntakeOutcome.Admitted, "First intake admitted");
+            Check.That(pipeline.FinishIntake(IntakeOutcome.Admitted,
+                Contract.Parse(Encoding.UTF8.GetBytes(Event()))) == IntakeOutcome.Admitted, "First event queued");
+            await Check.Until(() => Task.FromResult(pipeline.Snapshot().Batched == 1), "first record batched");
+            Check.That(pipeline.Enter() == IntakeOutcome.Admitted, "Second intake admitted");
+            Check.That(pipeline.FinishIntake(IntakeOutcome.Admitted,
+                Contract.Parse(Encoding.UTF8.GetBytes(Event()))) == IntakeOutcome.Admitted, "Second event queued");
+            await arrived.Task.WaitAsync(TimeSpan.FromSeconds(5));
+            await Task.Delay(Profile.Fixture.FlushMs + 50);
+            release.TrySetResult();
+            await Check.Until(() => Task.FromResult(pipeline.Snapshot().SinkAcknowledged == 2),
+                "both events acknowledged");
+            var batches = sink.Captured.ToArray();
+            Check.That(batches.Length == 2 && batches.All(b => b.Json.GetProperty("records").GetArrayLength() == 1),
+                "A later record must not join an already-expired partial batch");
+        }
+        finally
+        {
+            release.TrySetResult();
+            await pipeline.StopAsync(CancellationToken.None).WaitAsync(TimeSpan.FromSeconds(5));
+        }
     }
 
     private static async Task Fixtures(JsonElement fixtures)
