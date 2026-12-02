@@ -22,23 +22,39 @@ the two exploratory selections, C#04 and Go02, as the Docker `csharp` and
 `go` scenarios, the separate native `csharp-native` scenario built from the
 same C#04 source for daily runs, and the shared receiver and load harness.
 No other generated attempt, cohort comparison or failure
-record is duplicated here; consult the archive for those. This slice is
-imported from clean source revision
-`95d9fe0a62c1e7f9f078cdeacd5c38d318a6cdf9`, under
-`skills/generated-scenario-workflow/scenarios/medium-event-pipeline`,
-campaign `medium-stable-v1.1-20261022`. That revision includes a narrow
+record is duplicated here; consult the archive for those.
+
+The published archive is dotnet-performance-tools commit
+`4d80379c6e38bfa5bb1c1125989e15dce52aeb33` (branch `parkerbibus/medium-apps`,
+draft PR 69377), under
+`skills/generated-scenario-workflow/scenarios/medium-event-pipeline`. Its
+entry points are:
+
+- `campaigns/README.md`: inventory of all 30 attempts in the two separate
+  cohorts. The earliest v1.1 snapshots are versions of the same 15 attempts,
+  not extra generations.
+- `campaigns/archive.json`: per-file hashes, origins and known gaps.
+- `qualification/README.md`: outcomes for every candidate, including
+  failures.
+- `qualification/comparison.md`: the selected C#04/Go02 pair, the basic
+  comparison and the native caveat.
+- `qualification/history-v1.1.md`: historical narrative.
+
+This slice comes from campaign `medium-stable-v1.1-20261022` in that
+archive. Every imported file's source hash in `provenance.json`, and the
+specification hash, were re-verified offline against the blobs at
+`4d80379c`; the selected C#04/Go02 bytes are unchanged from the earlier
+snapshot `1c9a43f24bad43c9027dbeca8c99986c9e809997`.
+
+The files were originally imported from local checkpoint revision
+`95d9fe0a62c1e7f9f078cdeacd5c38d318a6cdf9`. That revision includes a narrow
 C#04 timer-ordering repair (`Pipeline.cs` and an added native test group in
 `Tests/Program.cs`); every other imported file is byte-identical to the
-earlier import revision `1afa55557bea843cab901677eabd98e17f11c473`.
-
-The `dotnet-performance-tools` revisions cited in this README (`95d9fe0a`,
-`1afa5555` and `2323de44`) are local checkpoint commits. The published
-dotnet-performance-tools PR uses a clean snapshot whose history does not
-include them, so they may not be fetchable from it. The file hashes in
-`provenance.json` and `SOURCES.sha256` remain the byte-level binding. The
-accessible snapshot for the Docker receipts and qualification summary is
-commit `1c9a43f24bad43c9027dbeca8c99986c9e809997` on the dotnet-performance-tools
-draft PR 69377.
+earlier import revision `1afa55557bea843cab901677eabd98e17f11c473`. These
+checkpoint revisions, and `2323de44` cited below, are not in the published
+branch history and may not be fetchable from it; `provenance.json` records
+them as lineage. The file hashes in `provenance.json` and `SOURCES.sha256`
+remain the byte-level binding.
 
 C#04 and Go02 are **not admitted or qualified representatives**. They were
 chosen for this comparison because each passed one local and one Arm64
@@ -188,8 +204,8 @@ documentation were not themselves executed.
 
 The source receipt was originally committed at local dotnet-performance-tools
 checkpoint `2323de441c00ef72bf056c8082a3a83545d63dd7` (not guaranteed
-fetchable from the published PR). It is available in the clean snapshot
-`1c9a43f24bad43c9027dbeca8c99986c9e809997` (draft PR 69377) at
+fetchable from the published PR). It is available in the published archive
+commit `4d80379c6e38bfa5bb1c1125989e15dce52aeb33` (draft PR 69377) at
 `skills/generated-scenario-workflow/scenarios/medium-event-pipeline/evidence/docker-option-a/benchmarks-csharp-go-cobalt-60847e34.json`.
 The same sealed export (zip SHA-256 `a8ce2c0c…`) was then run with
 `--profile 1cpu`: application 1 CPU / 1 GiB requested, helpers uncapped,

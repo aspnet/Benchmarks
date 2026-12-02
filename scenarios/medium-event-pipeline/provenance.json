@@ -1,5 +1,12 @@
 {
-  "sourceRevision": "95d9fe0a62c1e7f9f078cdeacd5c38d318a6cdf9",
+  "sourceRepository": "https://dev.azure.com/dnceng/internal/_git/dotnet-performance-tools",
+  "sourceRevision": "4d80379c6e38bfa5bb1c1125989e15dce52aeb33",
+  "sourceRevisionNote": "Published archive commit on branch parkerbibus/medium-apps (draft PR 69377). Every source and sourceSha256 below was re-verified against this commit's blobs.",
+  "checkpointLineage": {
+    "importRevision": "95d9fe0a62c1e7f9f078cdeacd5c38d318a6cdf9",
+    "earlierImportRevision": "1afa55557bea843cab901677eabd98e17f11c473",
+    "note": "Local checkpoint commits the files were originally imported from; not in the published branch history and may not be fetchable. File hashes are unchanged."
+  },
   "sourceRoot": "skills/generated-scenario-workflow/scenarios/medium-event-pipeline",
   "specificationSha256": "c1c847589aa5b758d504a227027ac9742a8116d646698de42d57670c5b79532d",
   "files": [
