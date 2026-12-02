@@ -147,8 +147,9 @@ wrapper. They did **not** exercise this Crank YAML. Each passing smoke is a
 single short run, not a repeated measurement, and no CPU-utilization target
 is claimed.
 
-The `csharp` and `go` Docker scenarios in this YAML were later run once each
-on Arm64 Cobalt from a sealed `git archive` export of Benchmarks commit
+The `csharp` and `go` Docker scenarios in this YAML were later run on Arm64
+Cobalt (`csharp` once; `go` twice, an inconclusive first run and one
+approved repeat) from a sealed `git archive` export of Benchmarks commit
 `60847e34fc51e14261bd23f800a3b788e6747362` uploaded with `localFolder` to all
 three roles: profile `2cpu` (2 CPU / 1 GiB requested), 3,300 events/sec,
 1,024 VUs, 30 s warmup and 60 s measurement. Later commits that change only
