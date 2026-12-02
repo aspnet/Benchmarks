@@ -197,7 +197,30 @@ the load on the db agent.
   by the upload only.
 
 These are bounded integration smokes, not admission, capacity or ranking
-evidence. `csharp-native` has not been run.
+evidence.
+
+The `csharp-native` scenario was run once on Cobalt with `--profile 2cpu`
+(3,300 events/sec, 1,024 VUs, 30 s warmup and 60 s measurement), from an
+export of Benchmarks commit `26d231c11ab04bb0921c7612f67aaf8a9dc5ae2b`
+(zip SHA-256 `76676f84…c4ae`), whose app and scenario bytes equal `60847e34`.
+The native C#04 application ran on the server agent, the receiver on the
+client agent and the load on the db agent.
+
+- Run `39855024bd5e7547` passed: 99,001 warmup and 198,001 measurement events
+  submitted and accepted, zero capacity rejects, unexpected responses, script
+  errors or dropped iterations. The application and receiver each reconciled
+  297,003 records including prewarm, with zero sink failures or drops.
+- Load-side intake latency in measurement was p50 0.28 ms, p95 0.41 ms and
+  p99 1.81 ms. These are HTTP intake times, not end-to-end pipeline latency.
+- Jobs server/140, client/196 and db/147 read back `Deleted`. All three agents
+  were empty before submission.
+- An earlier attempt, `ab699b0f1ce4095d`, failed before any job was submitted
+  because the Crank controller could not find the Azure CLI. The retry used a
+  process-local `PATH`.
+- The `cpuLimitRatio` and memory limit were requested, but their enforcement
+  on a native process was not independently observed. Receiver and load source
+  bytes are bound by the upload only. This is not admission, capacity or
+  ranking evidence, and is not comparable to the Docker runs.
 
 The C#04 bytes here include the timer-ordering repair. The Cobalt runs above
 are the only smokes against them; all earlier C#04 smoke results are
