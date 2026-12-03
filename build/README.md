@@ -175,3 +175,25 @@ minutes. See `scenarios/minimal-todo/README.md` for exact profile names,
 byte limits, commands, and execution paths. Generation, admission, and
 calibration tooling remain in the separate `dotnet-performance-tools`
 repository; this directory only carries the scheduled dispatch template.
+
+## Medium Event Pipeline
+
+`medium-event-pipeline-scenarios.yml` dispatches the exploratory C#04/Go02
+pair from `scenarios/medium-event-pipeline/medium-event-pipeline.benchmarks.yml`
+on the Azure `cobalt-cloud-lin` pod only (a three-machine pod: the application
+runs on the sut profile, the custom receiver on the load profile and the
+fixed-arrival load generator on the db profile). Two CPU/MiB/EPS profiles are
+used: **1/1024/2200** (`1cpu`) and **2/1024/3300** (`2cpu`).
+
+Every regular slot publishes six conditional cases. Subject to the existing
+pod condition, both native C# (`csharp-native`) cases run every slot; the
+Docker `csharp` and `go` cases run together only when
+`Math.round(Date.now() / 43200000) % 14 == 0` (weekly per pipeline/pod), so
+the Docker pair always shares a slot. Each case derives a distinct 16-digit
+run namespace from a case code and `$(Build.BuildId)`. Distinct scenario/size
+properties keep time series separate. The pair is exploratory: these results
+are not admission, capacity or language-ranking evidence.
+
+Medium Event Pipeline's enclosing timeout is 120 minutes: six 15-minute case
+budgets plus 30 minutes of headroom. See `scenarios/medium-event-pipeline/README.md`
+for profiles, topology, the harness rationale and recorded smoke results.

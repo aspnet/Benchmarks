@@ -270,11 +270,41 @@ jobs:
 
 # GROUP 9
 
-- job: Trends_cobalt_cloud_lin
-  displayName: 9- Trends cobalt-cloud-lin
+- job: Medium_Event_Pipeline_cobalt_cloud_lin
+  displayName: 9- Medium Event Pipeline cobalt-cloud-lin
   pool: server
   timeoutInMinutes: 120
   dependsOn: [MVC_cobalt_cloud_lin_azl3, Trends_azure2_amd64]
+  condition: succeededOrFailed()
+  steps:
+  - template: medium-event-pipeline-scenarios.yml
+    parameters:
+      connection: ASPNET Benchmarks Service Bus
+      serviceBusQueueName: azure
+      serviceBusNamespace: aspnetbenchmarks
+      arguments: "$(ciProfile) --profile cobalt-cloud-lin-server-app --profile cobalt-cloud-lin-client-load --profile cobalt-cloud-lin-db-db "
+
+- job: Trends_idna_amd_lin
+  displayName: 9- Trends idna-amd-lin
+  pool: server
+  timeoutInMinutes: 120
+  dependsOn: [MVC_cobalt_cloud_lin_azl3, Trends_azure2_amd64]
+  condition: succeededOrFailed()
+  steps:
+  - template: trend-scenarios.yml
+    parameters:
+      connection: ASPNET Benchmarks Service Bus
+      serviceBusQueueName: azurearm64
+      serviceBusNamespace: aspnetbenchmarks
+      arguments: "$(ciProfile) --profile idna-amd-lin-app --profile idna-intel-lin-load "
+
+# GROUP 10
+
+- job: Trends_cobalt_cloud_lin
+  displayName: 10- Trends cobalt-cloud-lin
+  pool: server
+  timeoutInMinutes: 120
+  dependsOn: [Medium_Event_Pipeline_cobalt_cloud_lin, Trends_idna_amd_lin]
   condition: succeededOrFailed()
   steps:
   - template: trend-scenarios.yml
@@ -285,10 +315,10 @@ jobs:
       arguments: "$(ciProfile) --profile cobalt-cloud-lin-server-app --profile cobalt-cloud-lin-client-load "
 
 - job: Trends_cobalt_cloud_lin_azl3_dual
-  displayName: 9- Trends cobalt-cloud-lin-azl3-dual
+  displayName: 10- Trends cobalt-cloud-lin-azl3-dual
   pool: server
   timeoutInMinutes: 120
-  dependsOn: [MVC_cobalt_cloud_lin_azl3, Trends_azure2_amd64]
+  dependsOn: [Medium_Event_Pipeline_cobalt_cloud_lin, Trends_idna_amd_lin]
   condition: succeededOrFailed()
   steps:
   - template: trend-scenarios.yml
@@ -298,10 +328,10 @@ jobs:
       serviceBusNamespace: aspnetbenchmarks
       arguments: "$(ciProfile) --profile cobalt-cloud-lin-server-azure-linux3-app --profile cobalt-cloud-lin-db-load "
 
-# GROUP 10
+# GROUP 11
 
-- job: Trends_idna_amd_lin
-  displayName: 10- Trends idna-amd-lin
+- job: Trends_idna_amd_win
+  displayName: 11- Trends idna-amd-win
   pool: server
   timeoutInMinutes: 120
   dependsOn: [Trends_cobalt_cloud_lin, Trends_cobalt_cloud_lin_azl3_dual]
@@ -312,43 +342,13 @@ jobs:
       connection: ASPNET Benchmarks Service Bus
       serviceBusQueueName: azure
       serviceBusNamespace: aspnetbenchmarks
-      arguments: "$(ciProfile) --profile idna-amd-lin-app --profile idna-intel-lin-load "
-
-- job: Trends_idna_amd_win
-  displayName: 10- Trends idna-amd-win
-  pool: server
-  timeoutInMinutes: 120
-  dependsOn: [Trends_cobalt_cloud_lin, Trends_cobalt_cloud_lin_azl3_dual]
-  condition: succeededOrFailed()
-  steps:
-  - template: trend-scenarios.yml
-    parameters:
-      connection: ASPNET Benchmarks Service Bus
-      serviceBusQueueName: azurearm64
-      serviceBusNamespace: aspnetbenchmarks
       arguments: "$(ciProfile) --profile idna-amd-win-app --profile azure2-db-load "
-
-# GROUP 11
 
 - job: Trends_idna_intel_lin
   displayName: 11- Trends idna-intel-lin
   pool: server
   timeoutInMinutes: 120
-  dependsOn: [Trends_idna_amd_lin, Trends_idna_amd_win]
-  condition: succeededOrFailed()
-  steps:
-  - template: trend-scenarios.yml
-    parameters:
-      connection: ASPNET Benchmarks Service Bus
-      serviceBusQueueName: azure
-      serviceBusNamespace: aspnetbenchmarks
-      arguments: "$(ciProfile) --profile idna-intel-lin-app --profile idna-amd-lin-load "
-
-- job: Trends_idna_intel_win
-  displayName: 11- Trends idna-intel-win
-  pool: server
-  timeoutInMinutes: 120
-  dependsOn: [Trends_idna_amd_lin, Trends_idna_amd_win]
+  dependsOn: [Trends_cobalt_cloud_lin, Trends_cobalt_cloud_lin_azl3_dual]
   condition: succeededOrFailed()
   steps:
   - template: trend-scenarios.yml
@@ -356,29 +356,29 @@ jobs:
       connection: ASPNET Benchmarks Service Bus
       serviceBusQueueName: azurearm64
       serviceBusNamespace: aspnetbenchmarks
-      arguments: "$(ciProfile) --profile idna-intel-win-app --profile azure2-db-load "
+      arguments: "$(ciProfile) --profile idna-intel-lin-app --profile idna-amd-lin-load "
 
 # GROUP 12
+
+- job: Trends_idna_intel_win
+  displayName: 12- Trends idna-intel-win
+  pool: server
+  timeoutInMinutes: 120
+  dependsOn: [Trends_idna_amd_win, Trends_idna_intel_lin]
+  condition: succeededOrFailed()
+  steps:
+  - template: trend-scenarios.yml
+    parameters:
+      connection: ASPNET Benchmarks Service Bus
+      serviceBusQueueName: azure
+      serviceBusNamespace: aspnetbenchmarks
+      arguments: "$(ciProfile) --profile idna-intel-win-app --profile azure2-db-load "
 
 - job: Minimal_Todo_azure_arm64
   displayName: 12- Minimal Todo azure-arm64
   pool: server
   timeoutInMinutes: 150
-  dependsOn: [Trends_idna_intel_lin, Trends_idna_intel_win]
-  condition: succeededOrFailed()
-  steps:
-  - template: minimal-todo-scenarios.yml
-    parameters:
-      connection: ASPNET Benchmarks Service Bus
-      serviceBusQueueName: azure
-      serviceBusNamespace: aspnetbenchmarks
-      arguments: "$(ciProfile) --profile azure-server-arm64-app --profile azure-client-load "
-
-- job: Minimal_Todo_cobalt_cloud_lin
-  displayName: 12- Minimal Todo cobalt-cloud-lin
-  pool: server
-  timeoutInMinutes: 150
-  dependsOn: [Trends_idna_intel_lin, Trends_idna_intel_win]
+  dependsOn: [Trends_idna_amd_win, Trends_idna_intel_lin]
   condition: succeededOrFailed()
   steps:
   - template: minimal-todo-scenarios.yml
@@ -386,29 +386,29 @@ jobs:
       connection: ASPNET Benchmarks Service Bus
       serviceBusQueueName: azurearm64
       serviceBusNamespace: aspnetbenchmarks
-      arguments: "$(ciProfile) --profile cobalt-cloud-lin-server-app --profile cobalt-cloud-lin-client-load "
+      arguments: "$(ciProfile) --profile azure-server-arm64-app --profile azure-client-load "
 
 # GROUP 13
+
+- job: Minimal_Todo_cobalt_cloud_lin
+  displayName: 13- Minimal Todo cobalt-cloud-lin
+  pool: server
+  timeoutInMinutes: 150
+  dependsOn: [Trends_idna_intel_win, Minimal_Todo_azure_arm64]
+  condition: succeededOrFailed()
+  steps:
+  - template: minimal-todo-scenarios.yml
+    parameters:
+      connection: ASPNET Benchmarks Service Bus
+      serviceBusQueueName: azure
+      serviceBusNamespace: aspnetbenchmarks
+      arguments: "$(ciProfile) --profile cobalt-cloud-lin-server-app --profile cobalt-cloud-lin-client-load "
 
 - job: Trends_Database_azure_arm64
   displayName: 13- Trends Database azure-arm64
   pool: server
   timeoutInMinutes: 120
-  dependsOn: [Minimal_Todo_azure_arm64, Minimal_Todo_cobalt_cloud_lin]
-  condition: succeededOrFailed()
-  steps:
-  - template: trend-database-scenarios.yml
-    parameters:
-      connection: ASPNET Benchmarks Service Bus
-      serviceBusQueueName: azure
-      serviceBusNamespace: aspnetbenchmarks
-      arguments: "$(ciProfile) --profile azure-server-arm64-app --profile azure-client-load --profile azure-db-db "
-
-- job: Trends_Database_azure2_amd64
-  displayName: 13- Trends Database azure2-amd64
-  pool: server
-  timeoutInMinutes: 120
-  dependsOn: [Minimal_Todo_azure_arm64, Minimal_Todo_cobalt_cloud_lin]
+  dependsOn: [Trends_idna_intel_win, Minimal_Todo_azure_arm64]
   condition: succeededOrFailed()
   steps:
   - template: trend-database-scenarios.yml
@@ -416,21 +416,35 @@ jobs:
       connection: ASPNET Benchmarks Service Bus
       serviceBusQueueName: azurearm64
       serviceBusNamespace: aspnetbenchmarks
-      arguments: "$(ciProfile) --profile azure2-server-amd64-app --profile azure2-client-load --profile azure2-db-db "
+      arguments: "$(ciProfile) --profile azure-server-arm64-app --profile azure-client-load --profile azure-db-db "
 
 # GROUP 14
 
-- job: Trends_Database_cobalt_cloud_lin
-  displayName: 14- Trends Database cobalt-cloud-lin
+- job: Trends_Database_azure2_amd64
+  displayName: 14- Trends Database azure2-amd64
   pool: server
   timeoutInMinutes: 120
-  dependsOn: [Trends_Database_azure_arm64, Trends_Database_azure2_amd64]
+  dependsOn: [Minimal_Todo_cobalt_cloud_lin, Trends_Database_azure_arm64]
   condition: succeededOrFailed()
   steps:
   - template: trend-database-scenarios.yml
     parameters:
       connection: ASPNET Benchmarks Service Bus
       serviceBusQueueName: azure
+      serviceBusNamespace: aspnetbenchmarks
+      arguments: "$(ciProfile) --profile azure2-server-amd64-app --profile azure2-client-load --profile azure2-db-db "
+
+- job: Trends_Database_cobalt_cloud_lin
+  displayName: 14- Trends Database cobalt-cloud-lin
+  pool: server
+  timeoutInMinutes: 120
+  dependsOn: [Minimal_Todo_cobalt_cloud_lin, Trends_Database_azure_arm64]
+  condition: succeededOrFailed()
+  steps:
+  - template: trend-database-scenarios.yml
+    parameters:
+      connection: ASPNET Benchmarks Service Bus
+      serviceBusQueueName: azurearm64
       serviceBusNamespace: aspnetbenchmarks
       arguments: "$(ciProfile) --profile cobalt-cloud-lin-server-app --profile cobalt-cloud-lin-client-load --profile cobalt-cloud-lin-db-db "
 
@@ -440,7 +454,7 @@ jobs:
   displayName: 15- Trends Database cobalt-cloud-lin-azl3
   pool: server
   timeoutInMinutes: 120
-  dependsOn: [Trends_Database_cobalt_cloud_lin]
+  dependsOn: [Trends_Database_azure2_amd64, Trends_Database_cobalt_cloud_lin]
   condition: succeededOrFailed()
   steps:
   - template: trend-database-scenarios.yml

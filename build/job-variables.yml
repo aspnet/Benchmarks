@@ -93,6 +93,8 @@ variables:
   value: --config https://raw.githubusercontent.com/aspnet/Benchmarks/main/scenarios/containers.benchmarks.yml
 - name: minimalTodoJobs
   value: --config https://raw.githubusercontent.com/aspnet/Benchmarks/main/scenarios/minimal-todo/minimal-todo.benchmarks.yml
+- name: mediumEventPipelineJobs
+  value: --config https://raw.githubusercontent.com/aspnet/Benchmarks/main/scenarios/medium-event-pipeline/medium-event-pipeline.benchmarks.yml
 - name: minimalJobs
   value: --config https://raw.githubusercontent.com/aspnet/Benchmarks/main/src/BenchmarksApps/TechEmpower/Minimal/minimal.benchmarks.yml
 - name: blazorSsrJobs

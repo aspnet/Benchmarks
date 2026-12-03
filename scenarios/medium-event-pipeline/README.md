@@ -107,8 +107,8 @@ Crank starts them with `--network host`, maps the profile CPU quota and
 memory limit to `--cpu-quota`/`--memory`, and passes `--stop-timeout 15`.
 The receiver and load roles are native harness processes in every scenario.
 .NET uses SDK 10.0.404 / `net10.0`, preserving the imported source rather
-than migrating frameworks. No existing scenario or scheduled pipeline is
-changed.
+than migrating frameworks. No existing scenario is changed. The scheduled
+CI entry is uild/medium-event-pipeline-scenarios.yml (see CI below).
 
 Readiness in every scenario uses Crank's `/healthz` probe on the application
 port, as in the smoke configuration (C#04 logs only warnings).
@@ -184,9 +184,14 @@ the Cobalt smokes below.
 
 For the established three-host topology, place **application on SERVER,
 load on the DB-labelled machine (load generator), receiver on CLIENT**.
-Do not use the ordinary two-role machine profile unchanged: it maps `load`
-to CLIENT. Supply explicit endpoint bindings, or an operator-owned profile
-with all three roles. No credentials or lab-specific URLs are shipped here.
+Each scenario binds `receiver` to the machine profile's `load` agent and
+`load` to its `db` agent, so combining the three Cobalt machine profiles
+(`--profile <pod>-server-app --profile <pod>-client-load --profile <pod>-db-db`
+from `build/azure.profile.yml`) yields that placement. `receiverAddress`
+defaults to the `load` profile's `secondaryAddress`; `serverAddress` comes
+from the application profile. An ordinary two-role combination without a
+`db` profile has no agent for `load`. Explicit `--<service>.endpoints`
+bindings still apply by service name. No credentials are shipped here.
 
 This PowerShell example uses an already running **local Linux** Crank agent
 only. Replace endpoints and advertised addresses for an authorized remote

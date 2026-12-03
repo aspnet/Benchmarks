@@ -1,9 +1,14 @@
 variables:
   serverAddress: ""
-  receiverAddress: ""
+  secondaryAddress: ""
+  receiverAddress: "{{secondaryAddress}}" # The receiver runs on the machine profile's load agent.
   serverPort: 5017
   receiverPort: 5018
-  mediumRunId: "" # Supply a fresh 16-character lowercase hex namespace per run.
+  # Supply a fresh 16-character lowercase hex namespace per run, or let CI derive
+  # one from a 4-digit case code and a build ID zero-padded to 12 digits.
+  mediumRunCase: ""
+  mediumRunBuild: ""
+  mediumRunId: "{% if mediumRunBuild != '' %}{{ mediumRunCase }}{{ mediumRunBuild | prepend: '000000000000' | slice: -12, 12 }}{% endif %}"
   sourceRef: main # Pin with main#<40-hex aspnet/Benchmarks commit>; localFolder overrides it.
   rate: 3300
   vus: 1024
@@ -140,34 +145,37 @@ jobs:
         - app/src/BenchmarksApps/MediumEventPipeline/load/application-stats.json
         - app/src/BenchmarksApps/MediumEventPipeline/load/receiver-stats.json
 
+# Agent bindings follow the CI pod's three machine profiles: application on the
+# sut (app) machine, receiver on the load-profile machine and the load generator
+# on the db-profile machine. Explicit --<service>.endpoints arguments still apply.
 scenarios:
   csharp:
-    receiver: {job: medium-receiver}
+    receiver: {job: medium-receiver, agent: load}
     application: {job: medium-csharp}
-    load: {job: medium-load}
+    load: {job: medium-load, agent: db}
   go:
-    receiver: {job: medium-receiver}
+    receiver: {job: medium-receiver, agent: load}
     application: {job: medium-go}
-    load: {job: medium-load}
+    load: {job: medium-load, agent: db}
   csharp-native:
-    receiver: {job: medium-receiver}
+    receiver: {job: medium-receiver, agent: load}
     application: {job: medium-csharp-native}
-    load: {job: medium-load}
+    load: {job: medium-load, agent: db}
 
 profiles:
   1cpu:
     variables:
       rate: 2200
     agents:
-      receiver: {}
       application:
         cpuLimitRatio: 1
       load: {}
+      db: {}
   2cpu:
     variables:
       rate: 3300
     agents:
-      receiver: {}
       application:
         cpuLimitRatio: 2
       load: {}
+      db: {}
