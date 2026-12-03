@@ -133,6 +133,53 @@ k6 GET wrapper: its `--duration` option overrides constant-arrival semantics.
 The downloaded summaries have distinct basenames because Crank flattens
 downloaded filenames. Linux entrypoints and JS modules must remain LF-only.
 
+### Why a custom receiver and load harness
+
+Unlike Minimal Todo, which imports the stock Crank Bombardier job, this
+scenario keeps its own `receiver` and `load` roles. Each covers something
+the stock Crank load jobs used elsewhere in this repository (Bombardier,
+wrk, h2load, k6) do not provide as configured.
+
+- **A downstream sink is part of the workload.** Each application admits
+  events, enriches them and forwards batches to an HTTP sink. None of the
+  stock load jobs this repository imports acts as that sink. `receiver/`
+  is a small ASP.NET Core host
+  that accepts `POST /batches` and validates the output schema, run ID
+  and size limits, without retaining event or batch IDs. It also exposes
+  `/stats` counters. It runs on the client agent, so the sink's cost isn't
+  charged to the application under test.
+- **Every event must be distinct.** The load posts JSON events with unique
+  event IDs from `events.mjs`. A single fixed request body would repeat
+  one event ID, which the applications count as a duplicate.
+- **Fixed arrival rate, not closed-loop.** `load.js` uses k6's
+  `constant-arrival-rate` executor at the profile rate with a fixed VU
+  pool. It reports dropped iterations instead of slowing down when the
+  application does.
+- **End-to-end accounting, not just HTTP replies.** A `202` only means
+  admitted. After both phases, `launch_load.py` waits for the
+  application's queue gauges to drain. It then requires the application's
+  `/stats` and the receiver's `/stats` to account for every submitted
+  event, and fails the job otherwise. Load-side HTTP metrics alone can't
+  show events lost after admission.
+
+How this differs from the stock Crank k6 job (`Microsoft.Crank.Jobs.K6`,
+checked at dotnet/crank `e7bd2d8`):
+
+| | Stock Crank k6 job | This scenario's `load` job |
+| --- | --- | --- |
+| k6 binary | Same published `aspnetbenchmarks` k6 binaries, cached without a hash check | Same binaries, SHA-256 verified on each download |
+| Script | Its bundled `scripts/default.js`: one `GET` per iteration | `load.js`: `POST` of a unique JSON event, with response checks |
+| Rate and duration | `--vus`, optional `--rps`, plus a CLI `--duration` for each phase | `constant-arrival-rate` and the phase durations defined in the script |
+| Phases | Two k6 runs (warmup, then measurement) | Two k6 runs, preceded by one end-to-end readiness event |
+| Results | HTTP latency percentiles and RPS | Submitted/202/429/unexpected/dropped counts, plus application and receiver reconciliation |
+
+A CLI `--duration` is a k6 shortcut option that replaces a script's
+`scenarios` block, so passing it would discard the fixed-arrival executor.
+The stock job could possibly be extended with a custom script and
+arguments, or the harness contributed to Crank. Neither has been tried.
+The current harness is kept because it is the configuration that passed
+the Cobalt smokes below.
+
 ### Topology and invocation
 
 For the established three-host topology, place **application on SERVER,
