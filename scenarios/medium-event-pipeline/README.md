@@ -108,7 +108,7 @@ memory limit to `--cpu-quota`/`--memory`, and passes `--stop-timeout 15`.
 The receiver and load roles are native harness processes in every scenario.
 .NET uses SDK 10.0.404 / `net10.0`, preserving the imported source rather
 than migrating frameworks. No existing scenario is changed. The scheduled
-CI entry is uild/medium-event-pipeline-scenarios.yml (see CI below).
+CI entry is uild/medium-event-pipeline-scenarios.yml (see [CI](#ci)).
 
 Readiness in every scenario uses Crank's `/healthz` probe on the application
 port, as in the smoke configuration (C#04 logs only warnings).
@@ -225,6 +225,24 @@ framework-dependent/portable-lock mismatch. Port overrides must keep the
 typed `--application.port` / `--receiver.port` and matching `serverPort` /
 `receiverPort` variables consistent.
 
+### CI
+
+`build/medium-event-pipeline-scenarios.yml` publishes six cases on the Azure
+`cobalt-cloud-lin` pod (see `build/README.md`): `csharp-native` at `1cpu`
+and `2cpu` every slot, and Docker `csharp`/`go` at both profiles on the
+shared weekly slot. Each case passes `--variable mediumRunCase=<code>` and
+`--variable mediumRunBuild=$(Build.BuildId)`. The YAML renders `mediumRunId`
+as the 4-hex case code plus the build ID zero-padded to 12 digits; an
+explicit `--variable mediumRunId` still overrides it. The machine profiles
+come from the job's `arguments`
+(`--profile cobalt-cloud-lin-server-app --profile cobalt-cloud-lin-client-load --profile cobalt-cloud-lin-db-db`).
+
+These CI entries have not yet been executed. An offline `crank --debug` of
+the `go`/`2cpu` combination with those three profiles resolved the
+application to 10.0.4.17, the receiver to 10.0.4.18 and the load to
+10.0.4.19, with `receiverAddress` 10.0.4.18 and a rendered 16-hex run ID.
+The CI-equivalent Cobalt smokes were blocked because the Cobalt relay
+endpoints had no connected listeners.
 ## Evidence limits
 
 The smokes behind this comparison used Docker images built from the same
