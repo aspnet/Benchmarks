@@ -1,4 +1,6 @@
 {
+  "provenanceStatus": "legacy-pre-golden-path",
+  "admissionStatus": "not-established",
   "sourceRepository": "https://dev.azure.com/dnceng/internal/_git/dotnet-performance-tools",
   "sourceRevision": "4d80379c6e38bfa5bb1c1125989e15dce52aeb33",
   "sourceRevisionNote": "Published archive commit on branch parkerbibus/medium-apps (draft PR 69377). Every source and sourceSha256 below was re-verified against this commit's blobs.",

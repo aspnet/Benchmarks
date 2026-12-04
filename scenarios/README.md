@@ -54,7 +54,7 @@ Dockerfile scenarios with separate operator topology profiles.
 ## Medium event pipeline
 
 The [Medium event pipeline package](medium-event-pipeline/README.md) contains
-exploratory C#04 and Go02 candidates (not admitted representatives) as
+legacy, pre-golden-path C#04 and Go02 candidates (not admitted representatives) as
 Docker-based Crank comparison scenarios, a native C# project scenario for
 daily runs, an external receiver and fixed-arrival k6 load for 1-CPU and
 2-CPU application quotas.

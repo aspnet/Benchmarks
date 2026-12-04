@@ -1,10 +1,11 @@
-# Medium event pipeline representatives
+# Medium event pipeline exploratory apps
 
 The [scenario guide](../../../scenarios/medium-event-pipeline/README.md)
 describes the workload, the exploratory C#/Go scope, provenance, resource
 tiers and Crank usage. Only C#04 and Go02 are included, with their original
-native tests. There is no embedded producer, sink, database or durable state
-in the apps.
+native tests. They are legacy, pre-golden-path implementations, not admitted
+or qualified representatives. There is no embedded producer, sink, database
+or durable state in the apps.
 
 ## Local build and tests
 

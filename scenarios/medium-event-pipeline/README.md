@@ -8,7 +8,10 @@ counters must reconcile after the application settles.
 
 This package ships one exploratory candidate per language (C#04 and Go02), a
 receiver and the fixed-arrival k6 adapter, not the full generated campaign or
-its evidence. It is intended for an exploratory Crank comparison only.
+its evidence. These are **legacy, pre-golden-path implementations**, intended
+for an exploratory Crank comparison only. The Medium golden-path adapter is
+not yet supported; this import does not retroactively admit the apps or
+establish first-completed-output provenance.
 Sources and native test instructions are in
 [`src/BenchmarksApps/MediumEventPipeline`](../../src/BenchmarksApps/MediumEventPipeline/README.md).
 
@@ -237,12 +240,53 @@ explicit `--variable mediumRunId` still overrides it. The machine profiles
 come from the job's `arguments`
 (`--profile cobalt-cloud-lin-server-app --profile cobalt-cloud-lin-client-load --profile cobalt-cloud-lin-db-db`).
 
+This cadence is intentional: unlike Minimal Todo's daily C# Docker and
+manual-only native C# scenario, Medium runs native C# daily and both Docker
+apps together weekly. The receiver and load harness are runtime scenario
+infrastructure; the independent contract checker and campaign/admission
+tooling remain in `dotnet-performance-tools`.
+
 These CI entries have not yet been executed. An offline `crank --debug` of
 the `go`/`2cpu` combination with those three profiles resolved the
 application to 10.0.4.17, the receiver to 10.0.4.18 and the load to
 10.0.4.19, with `receiverAddress` 10.0.4.18 and a rendered 16-hex run ID.
 The CI-equivalent Cobalt smokes were blocked because the Cobalt relay
 endpoints had no connected listeners.
+
+### Local integration checks
+
+PR preparation rechecked the imported source manifests and fixture projection,
+all six Crank scenario/profile resolutions, and the generated scheduler
+snapshots. The C# application and receiver built, all 12 C# native test groups
+passed, and the pinned Linux Go build passed its tests, race detector and vet.
+Both source-bound Docker images passed the independent 23-input actual-app
+fixture check.
+
+Fresh Linux x64 Docker/Crank smokes on local host networking passed for both
+apps, using the unchanged rates, 1,024 VUs and 30/60-second phases:
+
+| App | Profile | Acknowledged records, including prewarm |
+| --- | --- | --- |
+| C#04 | `1cpu` | 198,003 |
+| C#04 | `2cpu` | 297,003 |
+| Go02 | `1cpu` | 198,003 |
+| Go02 | `2cpu` | 297,003 |
+
+Both phases had zero capacity rejects, unexpected responses, script errors
+and native dropped iterations; application and receiver counters reconciled.
+The task-owned agent was empty after every run, and its application containers
+were absent afterward.
+
+An earlier C# `2cpu` attempt through Docker Desktop's bridge/host gateway
+failed warmup with one request timeout and 73 dropped iterations; its
+measurement phase was clean. That failure is retained, not counted as a pass.
+The subsequent host-network run changed only local routing, not app bytes,
+rate or VUs; it does not conclusively establish the first failure's cause.
+The native C# scenario resolved, but no resource-limited native Crank smoke
+was run: the local helper had read-only cgroups and no cgroup management tools.
+These are local integration checks, not new Cobalt evidence, full contract
+admission or a performance comparison.
+
 ## Evidence limits
 
 The smokes behind this comparison used Docker images built from the same
