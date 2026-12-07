@@ -6,4 +6,6 @@ namespace System.Net.Benchmarks.Tls;
 internal interface ITlsBenchmarkClientConnection : IConnection
 {
     Task<Stream> EstablishStreamAsync(TlsBenchmarkClientOptions options);
+    void CompleteStreamWrites(Stream stream);
+    Task DrainStreamAsync(Stream stream, bool discard = true);
 }

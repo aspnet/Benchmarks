@@ -45,6 +45,9 @@ internal abstract class TlsBenchmarkClient<TConnection, TConnectionOptions, TOpt
         for (var i = 0; i < options.Connections; i++)
         {
             connections[i] = await EstablishConnectionAsync(connectionOptions, options).ConfigureAwait(false);
+        }
+        for (var i = 0; i < options.Connections; i++)
+        {
             for (var j = 0; j < options.Streams; j++)
             {
                 tasks.Add(ReadWriteScenario(connections[i], options));
@@ -57,7 +60,7 @@ internal abstract class TlsBenchmarkClient<TConnection, TConnectionOptions, TOpt
 
         foreach (var connection in connections)
         {
-            await connection.DisposeAsync();
+            await connection.DisposeAsync().ConfigureAwait(false);
         }
     }
 
@@ -68,6 +71,9 @@ internal abstract class TlsBenchmarkClient<TConnection, TConnectionOptions, TOpt
         for (var i = 0; i < options.Connections; i++)
         {
             connections[i] = await EstablishConnectionAsync(connectionOptions, options).ConfigureAwait(false);
+        }
+        for (var i = 0; i < options.Connections; i++)
+        {
             for (var j = 0; j < options.Streams; j++)
             {
                 tasks.Add(RpsScenario(connections[i], options));
@@ -83,7 +89,7 @@ internal abstract class TlsBenchmarkClient<TConnection, TConnectionOptions, TOpt
 
         foreach (var connection in connections)
         {
-            await connection.DisposeAsync();
+            await connection.DisposeAsync().ConfigureAwait(false);
         }
     }
 
@@ -101,7 +107,8 @@ internal abstract class TlsBenchmarkClient<TConnection, TConnectionOptions, TOpt
                 OnWarmupCompleted();
             }
             sw.Restart();
-            await using var connection = await establishConnectionAsync(connectionOptions, options).ConfigureAwait(false);
+            var connection = await establishConnectionAsync(connectionOptions, options).ConfigureAwait(false);
+            await using var _ = connection.ConfigureAwait(false);
             var elapsedMs = sw.ElapsedTicks * 1000.0 / Stopwatch.Frequency;
             values.Add(elapsedMs);
         }
@@ -110,13 +117,14 @@ internal abstract class TlsBenchmarkClient<TConnection, TConnectionOptions, TOpt
 
     private static async Task<ReadWriteMetrics> ReadWriteScenario(ITlsBenchmarkClientConnection connection, TlsBenchmarkClientOptions options)
     {
-        await using var s = await connection.EstablishStreamAsync(options).ConfigureAwait(false);
+        var stream = await connection.EstablishStreamAsync(options).ConfigureAwait(false);
+        await using var _ = stream.ConfigureAwait(false);
 
         // spawn the reading and writing tasks on the thread pool, note that if we were to use
         //     var writeTask = WritingTask(stream, options.SendBufferSize);
         // then it could end up writing a lot of data until it finally suspended control back to this function.
-        var writeTask = Task.Run(() => WritingTask(s, options.SendBufferSize));
-        var readTask = Task.Run(() => ReadingTask(s, options.ReceiveBufferSize));
+        var writeTask = Task.Run(() => WritingTask(stream, options.SendBufferSize));
+        var readTask = Task.Run(() => ReadingTask(stream, options.ReceiveBufferSize));
 
         await Task.WhenAll(writeTask, readTask).ConfigureAwait(false);
         return new ReadWriteMetrics(BytesReadPerSecond: await readTask, BytesWrittenPerSecond: await writeTask);
@@ -147,6 +155,7 @@ internal abstract class TlsBenchmarkClient<TConnection, TConnectionOptions, TOpt
                 await stream.WriteAsync(sendBuffer, default).ConfigureAwait(false);
                 bytesWritten += bufferSize;
             }
+            connection.CompleteStreamWrites(stream);
 
             sw.Stop();
             var elapsed = sw.ElapsedTicks * 1.0 / Stopwatch.Frequency;
@@ -182,6 +191,7 @@ internal abstract class TlsBenchmarkClient<TConnection, TConnectionOptions, TOpt
 
                 bytesRead += await stream.ReadAsync(recvBuffer, default).ConfigureAwait(false);
             }
+            await connection.DrainStreamAsync(stream).ConfigureAwait(false);
 
             sw.Stop();
             var elapsed = sw.ElapsedTicks * 1.0 / Stopwatch.Frequency;
@@ -191,7 +201,8 @@ internal abstract class TlsBenchmarkClient<TConnection, TConnectionOptions, TOpt
 
     private static async Task<(double Rps, long Errors)> RpsScenario(ITlsBenchmarkClientConnection connection, TlsBenchmarkClientOptions options)
     {
-        await using var stream = await connection.EstablishStreamAsync(options).ConfigureAwait(false);
+        var stream = await connection.EstablishStreamAsync(options).ConfigureAwait(false);
+        await using var _ = stream.ConfigureAwait(false);
 
         var sendBuffer = new byte[options.SendBufferSize];
         var receiveBuffer = new byte[options.ReceiveBufferSize];
@@ -229,6 +240,10 @@ internal abstract class TlsBenchmarkClient<TConnection, TConnectionOptions, TOpt
                 exceptionRequests++;
             }
         }
+
+        connection.CompleteStreamWrites(stream);
+        await connection.DrainStreamAsync(stream, discard: false).ConfigureAwait(false);
+
         var elapsed = sw.ElapsedTicks * 1.0 / Stopwatch.Frequency;
         return (successRequests / elapsed, exceptionRequests);
     }
