@@ -36,9 +36,6 @@ parameters:
   type: object
   default:
 
-  - displayName: "10.0"
-    arguments: --application.framework net10.0 --property framework=net10.0 --application.noGlobalJson false
-
   - displayName: "11.0"
     arguments: --application.framework net11.0 --property framework=net11.0 --application.noGlobalJson false
 
