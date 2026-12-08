@@ -6,12 +6,12 @@ ARG SERVER_PROTOCOL=http
 
 # NOTE: nginx doesn't support http2 connections to the upstream server
 
-FROM mcr.microsoft.com/cbl-mariner/base/nginx:1 AS base
+FROM mcr.microsoft.com/azurelinux/base/nginx:1 AS base
 
-ENV WORKER_PROCESSES auto
-ENV DOWNSTREAM_SCHEME http
-ENV DOWNSTREAM_ADDRESS tfb-database
-ENV DOWNSTREAM_PORT 8080
+ENV WORKER_PROCESSES=auto
+ENV DOWNSTREAM_SCHEME=http
+ENV DOWNSTREAM_ADDRESS=tfb-database
+ENV DOWNSTREAM_PORT=8080
 
 ADD testCert.rsa /etc/ssl/private/testCert.rsa
 ADD testCert.crt /etc/ssl/certs/testCert.crt
