@@ -34,36 +34,6 @@ scenarios:
         path: /json
         serverPort: 8080
 
-  json_aspnet_alpine:
-    application:
-      job: aspnet
-      source:
-        dockerFile: docker/container-matrix/Middleware-alpine.dockerfile
-        dockerImageName: app-alpine
-      variables:
-        scenario: json
-    load:
-      job: wrk
-      variables:
-        presetHeaders: json
-        path: /json
-        serverPort: 8080
-
-  json_aspnet_composite:
-    application:
-      job: aspnet
-      source:
-        dockerFile: docker/container-matrix/Middleware-composite.dockerfile
-        dockerImageName: app-composite
-      variables:
-        scenario: json
-    load:
-      job: wrk
-      variables:
-        presetHeaders: json
-        path: /json
-        serverPort: 8080
-
   fortunes_aspnet:
     db:
       job: postgresql
@@ -77,69 +47,3 @@ scenarios:
         presetHeaders: html
         path: /fortunes/raw
         serverPort: 8080
-
-  fortunes_aspnet_alpine:
-    db:
-      job: postgresql
-    application:
-      job: aspnet
-      source:
-        dockerFile: docker/container-matrix/Middleware-alpine.dockerfile
-        dockerImageName: app-alpine
-      variables:
-        scenario: dbfortunesraw
-    load:
-      job: wrk
-      variables:
-        presetHeaders: html
-        path: /fortunes/raw
-        serverPort: 8080
-
-  fortunes_aspnet_composite:
-    db:
-      job: postgresql
-    application:
-      job: aspnet
-      source:
-        dockerFile: docker/container-matrix/Middleware-composite.dockerfile
-        dockerImageName: app-composite
-      variables:
-        scenario: dbfortunesraw
-    load:
-      job: wrk
-      variables:
-        presetHeaders: html
-        path: /fortunes/raw
-        serverPort: 8080
-
-  json_aspnet_current:
-    application:
-      job: aspnet
-      source:
-        dockerFile: docker/container-matrix/Middleware-current.dockerfile
-        dockerImageName: app-current
-      variables:
-        scenario: json
-    load:
-      job: wrk
-      variables:
-        presetHeaders: json
-        path: /json
-        serverPort: 8080
-
-  fortunes_aspnet_current:
-    db:
-      job: postgresql
-    application:
-      job: aspnet
-      source:
-        dockerFile: docker/container-matrix/Middleware-current.dockerfile
-        dockerImageName: app-current
-      variables:
-        scenario: dbfortunesraw
-    load:
-      job: wrk
-      variables:
-        presetHeaders: html
-        path: /fortunes/raw
-        serverPort: 8080        
