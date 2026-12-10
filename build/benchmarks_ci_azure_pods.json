@@ -40,6 +40,26 @@
             "profiles": { "sut": "cobalt-cloud-lin-server-azure-linux3-app", "load": "cobalt-cloud-lin-db-load" }
         },
         {
+            "name": "dv7-amd-ubuntu",
+            "machines": { "sut": "dv7-amd-ubuntu", "load": "dv7-amd-azl3", "db": "dv7-db" },
+            "profiles": { "sut": "dv7-amd-ubuntu-app", "load": "dv7-amd-azl3-load", "db": "dv7-db-db" }
+        },
+        {
+            "name": "dv7-amd-azl3",
+            "machines": { "sut": "dv7-amd-azl3", "load": "dv7-amd-ubuntu", "db": "dv7-db" },
+            "profiles": { "sut": "dv7-amd-azl3-app", "load": "dv7-amd-ubuntu-load", "db": "dv7-db-db" }
+        },
+        {
+            "name": "dv7-arm-ubuntu",
+            "machines": { "sut": "dv7-arm-ubuntu", "load": "dv7-arm-azl3", "db": "dv7-db" },
+            "profiles": { "sut": "dv7-arm-ubuntu-app", "load": "dv7-arm-azl3-load", "db": "dv7-db-db" }
+        },
+        {
+            "name": "dv7-arm-azl3",
+            "machines": { "sut": "dv7-arm-azl3", "load": "dv7-arm-ubuntu", "db": "dv7-db" },
+            "profiles": { "sut": "dv7-arm-azl3-app", "load": "dv7-arm-ubuntu-load", "db": "dv7-db-db" }
+        },
+        {
             "name": "idna-amd-lin",
             "machines": { "sut": "idna-amd-lin", "load": "idna-intel-lin" },
             "profiles": { "sut": "idna-amd-lin-app", "load": "idna-intel-lin-load" }
@@ -65,7 +85,7 @@
             "name": "Minimal Todo",
             "template": "minimal-todo-scenarios.yml",
             "type": 2,
-            "pods": ["azure-arm64", "cobalt-cloud-lin"],
+            "pods": ["azure-arm64", "cobalt-cloud-lin", "dv7-arm-ubuntu", "dv7-arm-azl3"],
             "estimated_runtime": 15.0,
             "timeout": 150
         },
@@ -73,21 +93,21 @@
             "name": "Containers",
             "template": "containers-scenarios.yml",
             "type": 3,
-            "pods": ["azure-arm64", "azure2-amd64", "cobalt-cloud-lin", "cobalt-cloud-lin-azl3"],
+            "pods": ["azure-arm64", "azure2-amd64", "cobalt-cloud-lin", "cobalt-cloud-lin-azl3", "dv7-amd-ubuntu", "dv7-amd-azl3", "dv7-arm-ubuntu", "dv7-arm-azl3"],
             "estimated_runtime": 90.0
         },
         {
             "name": "Baselines Database",
             "template": "baselines-database-scenarios.yml",
             "type": 3,
-            "pods": ["azure-arm64", "azure2-amd64", "cobalt-cloud-lin", "cobalt-cloud-lin-azl3"],
+            "pods": ["azure-arm64", "azure2-amd64", "cobalt-cloud-lin", "cobalt-cloud-lin-azl3", "dv7-amd-ubuntu", "dv7-amd-azl3", "dv7-arm-ubuntu", "dv7-arm-azl3"],
             "estimated_runtime": 45.0
         },
         {
             "name": "Baselines",
             "template": "baselines-scenarios.yml",
             "type": 2,
-            "pods": ["azure-arm64", "azure2-amd64", "cobalt-cloud-lin", "cobalt-cloud-lin-azl3-dual"],
+            "pods": ["azure-arm64", "azure2-amd64", "cobalt-cloud-lin", "cobalt-cloud-lin-azl3-dual", "dv7-amd-ubuntu", "dv7-amd-azl3", "dv7-arm-ubuntu", "dv7-arm-azl3"],
             "estimated_runtime": 30.0
         },
         {
@@ -101,14 +121,14 @@
             "name": "Trends",
             "template": "trend-scenarios.yml",
             "type": 2,
-            "pods": ["azure-arm64", "azure2-amd64", "cobalt-cloud-lin", "cobalt-cloud-lin-azl3-dual", "idna-amd-lin", "idna-amd-win", "idna-intel-lin", "idna-intel-win"],
+            "pods": ["azure-arm64", "azure2-amd64", "cobalt-cloud-lin", "cobalt-cloud-lin-azl3-dual", "idna-amd-lin", "idna-amd-win", "idna-intel-lin", "idna-intel-win", "dv7-amd-ubuntu", "dv7-amd-azl3", "dv7-arm-ubuntu", "dv7-arm-azl3"],
             "estimated_runtime": 20.0
         },
         {
             "name": "Trends Database",
             "template": "trend-database-scenarios.yml",
             "type": 3,
-            "pods": ["azure-arm64", "azure2-amd64", "cobalt-cloud-lin", "cobalt-cloud-lin-azl3"],
+            "pods": ["azure-arm64", "azure2-amd64", "cobalt-cloud-lin", "cobalt-cloud-lin-azl3", "dv7-amd-ubuntu", "dv7-amd-azl3", "dv7-arm-ubuntu", "dv7-arm-azl3"],
             "estimated_runtime": 15.0
         }
     ]
