@@ -18,28 +18,32 @@ parameters:
   default: 'true'
 
 # Sizes
+# Quota-based sizes are also pinned to at most 16 cores (fewer if the machine has less) because
+# some frameworks (e.g. NodeJS cluster) size their worker count from the visible cores, not the quota.
+# The 16-core sizes are skipped on machines with fewer than 16 cores: an unmatchable
+# requiredOperatingSystem makes crank skip the scenario without failing or uploading results.
 - name: sizes
   type: object
   default:
 
     - displayName: 0.1 - 256mb
-      arguments: --property cpu=0.1 --property mem=256mb --property size=100m-256mb --application.cpuLimitRatio 0.1 --application.memoryLimitInBytes 256000000 
+      arguments: --property cpu=0.1 --property mem=256mb --property size=100m-256mb --application.cpuLimitRatio 0.1 --application.memoryLimitInBytes 256000000 $(containerMaxCpuSet)
     - displayName: 0.25 - 256mb
-      arguments: --property cpu=0.25 --property mem=256mb --property size=250m-256mb --application.cpuLimitRatio 0.25 --application.memoryLimitInBytes 256000000 
+      arguments: --property cpu=0.25 --property mem=256mb --property size=250m-256mb --application.cpuLimitRatio 0.25 --application.memoryLimitInBytes 256000000 $(containerMaxCpuSet)
     - displayName: 0.5 - 256mb
-      arguments: --property cpu=0.5 --property mem=256mb --property size=500m-256mb --application.cpuLimitRatio 0.5 --application.memoryLimitInBytes 256000000 
+      arguments: --property cpu=0.5 --property mem=256mb --property size=500m-256mb --application.cpuLimitRatio 0.5 --application.memoryLimitInBytes 256000000 $(containerMaxCpuSet)
     - displayName: 1 - 512mb
-      arguments: --property cpu=1 --property mem=512mb --property size=1000m-512mb --application.cpuLimitRatio 1 --application.memoryLimitInBytes 512000000 
+      arguments: --property cpu=1 --property mem=512mb --property size=1000m-512mb --application.cpuLimitRatio 1 --application.memoryLimitInBytes 512000000 $(containerMaxCpuSet)
     - displayName: 4 - 1gb
-      arguments: --property cpu=4 --property mem=1gb --property size=4000m-1gb --application.cpuLimitRatio 4 --application.memoryLimitInBytes 1000000000 
+      arguments: --property cpu=4 --property mem=1gb --property size=4000m-1gb --application.cpuLimitRatio 4 --application.memoryLimitInBytes 1000000000 $(containerMaxCpuSet)
     - displayName: 16 - 16gb
-      arguments: --property cpu=16 --property mem=16gb --property size=16000m-16gb --application.cpuLimitRatio 16 --application.memoryLimitInBytes 16000000000 
-    - displayName: unlimited
-      arguments: --property cpu=unlimited --property mem=unlimited --property size=Unlimited
+      arguments: --property cpu=16 --property mem=16gb --property size=16000m-16gb --application.cpuLimitRatio 16 --application.memoryLimitInBytes 16000000000 $(containerMaxCpuSet) $(containerRequire16Cores)
     - displayName: 1 core - 512mb
       arguments: --property cpu=1 --property mem=512mb --property size=1core-512mb --application.cpuSet 0 --application.memoryLimitInBytes 512000000 
     - displayName: 4 cores - 1gb
       arguments: --property cpu=4 --property mem=1gb --property size=4cores-1gb --application.cpuSet 0-3 --application.memoryLimitInBytes 1000000000 
+    - displayName: 16 cores - 16gb
+      arguments: --property cpu=16 --property mem=16gb --property size=16cores-16gb --application.cpuSet 0-15 --application.memoryLimitInBytes 16000000000 $(containerRequire16Cores)
     
 # Rates
 - name: rates
@@ -64,31 +68,6 @@ parameters:
   - displayName: Fortunes ASP.NET
     arguments: --scenario fortunes_aspnet --property scenario=FortunesAspNet --application.environmentVariables DOTNET_gcServer=1 --application.environmentVariables DOTNET_GCDynamicAdaptationMode=0 $(containerDatabaseBuildReuse)
     condition: Math.round(Date.now() / 43200000) % 8 == 0 # once every 8 half-days
-  - displayName: Fortunes ASP.NET - DATAS
-    arguments: --scenario fortunes_aspnet --property scenario=FortunesAspNetDATAS --application.environmentVariables DOTNET_GCDynamicAdaptationMode=1 $(containerDatabaseBuildReuse)
-    condition: Math.round(Date.now() / 43200000) % 8 == 0 # once every 8 half-days
-
-  - displayName: Json ASP.NET Alpine
-    arguments: --scenario json_aspnet_alpine --property scenario=JsonAspNetAlpine
-    condition: Math.round(Date.now() / 43200000) % 8 == 2 # once every 8 half-days
-  - displayName: Fortunes ASP.NET Alpine
-    arguments: --scenario fortunes_aspnet_alpine --property scenario=FortunesAspNetAlpine $(containerDatabaseBuildReuse)
-    condition: Math.round(Date.now() / 43200000) % 8 == 2 # once every 8 half-days
-
-  - displayName: Json ASP.NET Composite
-    arguments: --scenario json_aspnet_composite --property scenario=JsonAspNetComposite
-    condition: Math.round(Date.now() / 43200000) % 8 == 4 # once every 8 half-days
-  - displayName: Fortunes ASP.NET Composite
-    arguments: --scenario fortunes_aspnet_composite --property scenario=FortunesAspNetComposite $(containerDatabaseBuildReuse)
-    condition: Math.round(Date.now() / 43200000) % 8 == 4 # once every 8 half-days
-
-  - displayName: Json ASP.NET 10.0
-    arguments: --scenario json_aspnet_current --property scenario=JsonAspNet100
-    condition: Math.round(Date.now() / 43200000) % 8 == 6 # once every 8 half-days
-
-  - displayName: Fortunes ASP.NET 10.0
-    arguments: --scenario fortunes_aspnet_current --property scenario=FortunesAspNet100 $(containerDatabaseBuildReuse)
-    condition: Math.round(Date.now() / 43200000) % 8 == 6 # once every 8 half-days
 
   - displayName: Json NodeJS
     arguments: --scenario json_nodejs --property scenario=JsonNodeJs $(containerDatabaseBuildReuse)
