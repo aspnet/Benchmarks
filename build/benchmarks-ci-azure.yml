@@ -58,43 +58,41 @@ jobs:
       serviceBusNamespace: aspnetbenchmarks
       arguments: "$(ciProfile) --profile azure2-server-amd64-app --profile azure2-client-load --profile azure2-db-db "
 
-# GROUP 2
-
 - job: Containers_cobalt_cloud_lin
-  displayName: 2- Containers cobalt-cloud-lin
+  displayName: 1- Containers cobalt-cloud-lin
   pool: server
   timeoutInMinutes: 180
-  dependsOn: [Containers_azure_arm64, Containers_azure2_amd64]
+  dependsOn: []
   condition: succeededOrFailed()
   steps:
   - template: containers-scenarios.yml
     parameters:
       connection: ASPNET Benchmarks Service Bus
-      serviceBusQueueName: azure
+      serviceBusQueueName: azure3
       serviceBusNamespace: aspnetbenchmarks
       arguments: "$(ciProfile) --profile cobalt-cloud-lin-server-app --profile cobalt-cloud-lin-client-load --profile cobalt-cloud-lin-db-db "
 
 - job: Containers_dv7_amd_azl3
-  displayName: 2- Containers dv7-amd-azl3
+  displayName: 1- Containers dv7-amd-azl3
   pool: server
   timeoutInMinutes: 180
-  dependsOn: [Containers_azure_arm64, Containers_azure2_amd64]
+  dependsOn: []
   condition: succeededOrFailed()
   steps:
   - template: containers-scenarios.yml
     parameters:
       connection: ASPNET Benchmarks Service Bus
-      serviceBusQueueName: azurearm64
+      serviceBusQueueName: azure4
       serviceBusNamespace: aspnetbenchmarks
       arguments: "$(ciProfile) --profile dv7-amd-azl3-app --profile dv7-amd-ubuntu-load --profile dv7-db-db "
 
-# GROUP 3
+# GROUP 2
 
 - job: Containers_cobalt_cloud_lin_azl3
-  displayName: 3- Containers cobalt-cloud-lin-azl3
+  displayName: 2- Containers cobalt-cloud-lin-azl3
   pool: server
   timeoutInMinutes: 180
-  dependsOn: [Containers_cobalt_cloud_lin, Containers_dv7_amd_azl3]
+  dependsOn: [Containers_azure_arm64, Containers_azure2_amd64, Containers_cobalt_cloud_lin, Containers_dv7_amd_azl3]
   condition: succeededOrFailed()
   steps:
   - template: containers-scenarios.yml
@@ -105,10 +103,10 @@ jobs:
       arguments: "$(ciProfile) --profile cobalt-cloud-lin-server-azure-linux3-app --profile cobalt-cloud-lin-client-load --profile cobalt-cloud-lin-db-db "
 
 - job: Containers_dv7_amd_ubuntu
-  displayName: 3- Containers dv7-amd-ubuntu
+  displayName: 2- Containers dv7-amd-ubuntu
   pool: server
   timeoutInMinutes: 180
-  dependsOn: [Containers_cobalt_cloud_lin, Containers_dv7_amd_azl3]
+  dependsOn: [Containers_azure_arm64, Containers_azure2_amd64, Containers_cobalt_cloud_lin, Containers_dv7_amd_azl3]
   condition: succeededOrFailed()
   steps:
   - template: containers-scenarios.yml
@@ -118,43 +116,99 @@ jobs:
       serviceBusNamespace: aspnetbenchmarks
       arguments: "$(ciProfile) --profile dv7-amd-ubuntu-app --profile dv7-amd-azl3-load --profile dv7-db-db "
 
-# GROUP 4
-
-- job: Containers_dv7_arm_azl3
-  displayName: 4- Containers dv7-arm-azl3
-  pool: server
-  timeoutInMinutes: 180
-  dependsOn: [Containers_cobalt_cloud_lin_azl3, Containers_dv7_amd_ubuntu]
-  condition: succeededOrFailed()
-  steps:
-  - template: containers-scenarios.yml
-    parameters:
-      connection: ASPNET Benchmarks Service Bus
-      serviceBusQueueName: azure
-      serviceBusNamespace: aspnetbenchmarks
-      arguments: "$(ciProfile) --profile dv7-arm-azl3-app --profile dv7-arm-ubuntu-load --profile dv7-db-db "
-
 - job: Baselines_Database_azure_arm64
-  displayName: 4- Baselines Database azure-arm64
+  displayName: 2- Baselines Database azure-arm64
   pool: server
   timeoutInMinutes: 120
-  dependsOn: [Containers_cobalt_cloud_lin_azl3, Containers_dv7_amd_ubuntu]
+  dependsOn: [Containers_azure_arm64, Containers_azure2_amd64, Containers_cobalt_cloud_lin, Containers_dv7_amd_azl3]
   condition: succeededOrFailed()
   steps:
   - template: baselines-database-scenarios.yml
     parameters:
       connection: ASPNET Benchmarks Service Bus
-      serviceBusQueueName: azurearm64
+      serviceBusQueueName: azure3
       serviceBusNamespace: aspnetbenchmarks
       arguments: "$(ciProfile) --profile azure-server-arm64-app --profile azure-client-load --profile azure-db-db "
 
-# GROUP 5
+- job: Baselines_Database_azure2_amd64
+  displayName: 2- Baselines Database azure2-amd64
+  pool: server
+  timeoutInMinutes: 120
+  dependsOn: [Containers_azure_arm64, Containers_azure2_amd64, Containers_cobalt_cloud_lin, Containers_dv7_amd_azl3]
+  condition: succeededOrFailed()
+  steps:
+  - template: baselines-database-scenarios.yml
+    parameters:
+      connection: ASPNET Benchmarks Service Bus
+      serviceBusQueueName: azure4
+      serviceBusNamespace: aspnetbenchmarks
+      arguments: "$(ciProfile) --profile azure2-server-amd64-app --profile azure2-client-load --profile azure2-db-db "
 
-- job: Containers_dv7_arm_ubuntu
-  displayName: 5- Containers dv7-arm-ubuntu
+# GROUP 3
+
+- job: Containers_dv7_arm_azl3
+  displayName: 3- Containers dv7-arm-azl3
   pool: server
   timeoutInMinutes: 180
-  dependsOn: [Containers_dv7_arm_azl3, Baselines_Database_azure_arm64]
+  dependsOn: [Containers_cobalt_cloud_lin_azl3, Containers_dv7_amd_ubuntu, Baselines_Database_azure_arm64, Baselines_Database_azure2_amd64]
+  condition: succeededOrFailed()
+  steps:
+  - template: containers-scenarios.yml
+    parameters:
+      connection: ASPNET Benchmarks Service Bus
+      serviceBusQueueName: azure
+      serviceBusNamespace: aspnetbenchmarks
+      arguments: "$(ciProfile) --profile dv7-arm-azl3-app --profile dv7-arm-ubuntu-load --profile dv7-db-db "
+
+- job: Baselines_Database_cobalt_cloud_lin
+  displayName: 3- Baselines Database cobalt-cloud-lin
+  pool: server
+  timeoutInMinutes: 120
+  dependsOn: [Containers_cobalt_cloud_lin_azl3, Containers_dv7_amd_ubuntu, Baselines_Database_azure_arm64, Baselines_Database_azure2_amd64]
+  condition: succeededOrFailed()
+  steps:
+  - template: baselines-database-scenarios.yml
+    parameters:
+      connection: ASPNET Benchmarks Service Bus
+      serviceBusQueueName: azurearm64
+      serviceBusNamespace: aspnetbenchmarks
+      arguments: "$(ciProfile) --profile cobalt-cloud-lin-server-app --profile cobalt-cloud-lin-client-load --profile cobalt-cloud-lin-db-db "
+
+- job: Baselines_azure_arm64
+  displayName: 3- Baselines azure-arm64
+  pool: server
+  timeoutInMinutes: 120
+  dependsOn: [Containers_cobalt_cloud_lin_azl3, Containers_dv7_amd_ubuntu, Baselines_Database_azure_arm64, Baselines_Database_azure2_amd64]
+  condition: succeededOrFailed()
+  steps:
+  - template: baselines-scenarios.yml
+    parameters:
+      connection: ASPNET Benchmarks Service Bus
+      serviceBusQueueName: azure3
+      serviceBusNamespace: aspnetbenchmarks
+      arguments: "$(ciProfile) --profile azure-server-arm64-app --profile azure-client-load "
+
+- job: Baselines_azure2_amd64
+  displayName: 3- Baselines azure2-amd64
+  pool: server
+  timeoutInMinutes: 120
+  dependsOn: [Containers_cobalt_cloud_lin_azl3, Containers_dv7_amd_ubuntu, Baselines_Database_azure_arm64, Baselines_Database_azure2_amd64]
+  condition: succeededOrFailed()
+  steps:
+  - template: baselines-scenarios.yml
+    parameters:
+      connection: ASPNET Benchmarks Service Bus
+      serviceBusQueueName: azure4
+      serviceBusNamespace: aspnetbenchmarks
+      arguments: "$(ciProfile) --profile azure2-server-amd64-app --profile azure2-client-load "
+
+# GROUP 4
+
+- job: Containers_dv7_arm_ubuntu
+  displayName: 4- Containers dv7-arm-ubuntu
+  pool: server
+  timeoutInMinutes: 180
+  dependsOn: [Containers_dv7_arm_azl3, Baselines_Database_cobalt_cloud_lin, Baselines_azure_arm64, Baselines_azure2_amd64]
   condition: succeededOrFailed()
   steps:
   - template: containers-scenarios.yml
@@ -164,117 +218,55 @@ jobs:
       serviceBusNamespace: aspnetbenchmarks
       arguments: "$(ciProfile) --profile dv7-arm-ubuntu-app --profile dv7-arm-azl3-load --profile dv7-db-db "
 
-- job: Baselines_Database_azure2_amd64
-  displayName: 5- Baselines Database azure2-amd64
-  pool: server
-  timeoutInMinutes: 120
-  dependsOn: [Containers_dv7_arm_azl3, Baselines_Database_azure_arm64]
-  condition: succeededOrFailed()
-  steps:
-  - template: baselines-database-scenarios.yml
-    parameters:
-      connection: ASPNET Benchmarks Service Bus
-      serviceBusQueueName: azurearm64
-      serviceBusNamespace: aspnetbenchmarks
-      arguments: "$(ciProfile) --profile azure2-server-amd64-app --profile azure2-client-load --profile azure2-db-db "
-
-# GROUP 6
-
-- job: Baselines_Database_cobalt_cloud_lin
-  displayName: 6- Baselines Database cobalt-cloud-lin
-  pool: server
-  timeoutInMinutes: 120
-  dependsOn: [Containers_dv7_arm_ubuntu, Baselines_Database_azure2_amd64]
-  condition: succeededOrFailed()
-  steps:
-  - template: baselines-database-scenarios.yml
-    parameters:
-      connection: ASPNET Benchmarks Service Bus
-      serviceBusQueueName: azure
-      serviceBusNamespace: aspnetbenchmarks
-      arguments: "$(ciProfile) --profile cobalt-cloud-lin-server-app --profile cobalt-cloud-lin-client-load --profile cobalt-cloud-lin-db-db "
-
-- job: Baselines_Database_dv7_amd_azl3
-  displayName: 6- Baselines Database dv7-amd-azl3
-  pool: server
-  timeoutInMinutes: 120
-  dependsOn: [Containers_dv7_arm_ubuntu, Baselines_Database_azure2_amd64]
-  condition: succeededOrFailed()
-  steps:
-  - template: baselines-database-scenarios.yml
-    parameters:
-      connection: ASPNET Benchmarks Service Bus
-      serviceBusQueueName: azurearm64
-      serviceBusNamespace: aspnetbenchmarks
-      arguments: "$(ciProfile) --profile dv7-amd-azl3-app --profile dv7-amd-ubuntu-load --profile dv7-db-db "
-
-# GROUP 7
-
 - job: Baselines_Database_cobalt_cloud_lin_azl3
-  displayName: 7- Baselines Database cobalt-cloud-lin-azl3
+  displayName: 4- Baselines Database cobalt-cloud-lin-azl3
   pool: server
   timeoutInMinutes: 120
-  dependsOn: [Baselines_Database_cobalt_cloud_lin, Baselines_Database_dv7_amd_azl3]
+  dependsOn: [Containers_dv7_arm_azl3, Baselines_Database_cobalt_cloud_lin, Baselines_azure_arm64, Baselines_azure2_amd64]
   condition: succeededOrFailed()
   steps:
   - template: baselines-database-scenarios.yml
     parameters:
       connection: ASPNET Benchmarks Service Bus
-      serviceBusQueueName: azure
+      serviceBusQueueName: azurearm64
       serviceBusNamespace: aspnetbenchmarks
       arguments: "$(ciProfile) --profile cobalt-cloud-lin-server-azure-linux3-app --profile cobalt-cloud-lin-client-load --profile cobalt-cloud-lin-db-db "
 
-- job: Baselines_Database_dv7_amd_ubuntu
-  displayName: 7- Baselines Database dv7-amd-ubuntu
+- job: Baselines_dv7_amd_azl3
+  displayName: 4- Baselines dv7-amd-azl3
   pool: server
   timeoutInMinutes: 120
-  dependsOn: [Baselines_Database_cobalt_cloud_lin, Baselines_Database_dv7_amd_azl3]
-  condition: succeededOrFailed()
-  steps:
-  - template: baselines-database-scenarios.yml
-    parameters:
-      connection: ASPNET Benchmarks Service Bus
-      serviceBusQueueName: azurearm64
-      serviceBusNamespace: aspnetbenchmarks
-      arguments: "$(ciProfile) --profile dv7-amd-ubuntu-app --profile dv7-amd-azl3-load --profile dv7-db-db "
-
-# GROUP 8
-
-- job: Baselines_Database_dv7_arm_azl3
-  displayName: 8- Baselines Database dv7-arm-azl3
-  pool: server
-  timeoutInMinutes: 120
-  dependsOn: [Baselines_Database_cobalt_cloud_lin_azl3, Baselines_Database_dv7_amd_ubuntu]
-  condition: succeededOrFailed()
-  steps:
-  - template: baselines-database-scenarios.yml
-    parameters:
-      connection: ASPNET Benchmarks Service Bus
-      serviceBusQueueName: azure
-      serviceBusNamespace: aspnetbenchmarks
-      arguments: "$(ciProfile) --profile dv7-arm-azl3-app --profile dv7-arm-ubuntu-load --profile dv7-db-db "
-
-- job: Baselines_azure_arm64
-  displayName: 8- Baselines azure-arm64
-  pool: server
-  timeoutInMinutes: 120
-  dependsOn: [Baselines_Database_cobalt_cloud_lin_azl3, Baselines_Database_dv7_amd_ubuntu]
+  dependsOn: [Containers_dv7_arm_azl3, Baselines_Database_cobalt_cloud_lin, Baselines_azure_arm64, Baselines_azure2_amd64]
   condition: succeededOrFailed()
   steps:
   - template: baselines-scenarios.yml
     parameters:
       connection: ASPNET Benchmarks Service Bus
-      serviceBusQueueName: azurearm64
+      serviceBusQueueName: azure3
+      serviceBusNamespace: aspnetbenchmarks
+      arguments: "$(ciProfile) --profile dv7-amd-azl3-app --profile dv7-amd-ubuntu-load "
+
+- job: Trends_azure_arm64
+  displayName: 4- Trends azure-arm64
+  pool: server
+  timeoutInMinutes: 120
+  dependsOn: [Containers_dv7_arm_azl3, Baselines_Database_cobalt_cloud_lin, Baselines_azure_arm64, Baselines_azure2_amd64]
+  condition: succeededOrFailed()
+  steps:
+  - template: trend-scenarios.yml
+    parameters:
+      connection: ASPNET Benchmarks Service Bus
+      serviceBusQueueName: azure4
       serviceBusNamespace: aspnetbenchmarks
       arguments: "$(ciProfile) --profile azure-server-arm64-app --profile azure-client-load "
 
-# GROUP 9
+# GROUP 5
 
-- job: Baselines_Database_dv7_arm_ubuntu
-  displayName: 9- Baselines Database dv7-arm-ubuntu
+- job: Baselines_Database_dv7_amd_azl3
+  displayName: 5- Baselines Database dv7-amd-azl3
   pool: server
   timeoutInMinutes: 120
-  dependsOn: [Baselines_Database_dv7_arm_azl3, Baselines_azure_arm64]
+  dependsOn: [Containers_dv7_arm_ubuntu, Baselines_Database_cobalt_cloud_lin_azl3, Baselines_dv7_amd_azl3, Trends_azure_arm64]
   condition: succeededOrFailed()
   steps:
   - template: baselines-database-scenarios.yml
@@ -282,103 +274,71 @@ jobs:
       connection: ASPNET Benchmarks Service Bus
       serviceBusQueueName: azure
       serviceBusNamespace: aspnetbenchmarks
-      arguments: "$(ciProfile) --profile dv7-arm-ubuntu-app --profile dv7-arm-azl3-load --profile dv7-db-db "
+      arguments: "$(ciProfile) --profile dv7-amd-azl3-app --profile dv7-amd-ubuntu-load --profile dv7-db-db "
 
-- job: Baselines_azure2_amd64
-  displayName: 9- Baselines azure2-amd64
+- job: Baselines_cobalt_cloud_lin
+  displayName: 5- Baselines cobalt-cloud-lin
   pool: server
   timeoutInMinutes: 120
-  dependsOn: [Baselines_Database_dv7_arm_azl3, Baselines_azure_arm64]
+  dependsOn: [Containers_dv7_arm_ubuntu, Baselines_Database_cobalt_cloud_lin_azl3, Baselines_dv7_amd_azl3, Trends_azure_arm64]
   condition: succeededOrFailed()
   steps:
   - template: baselines-scenarios.yml
     parameters:
       connection: ASPNET Benchmarks Service Bus
       serviceBusQueueName: azurearm64
-      serviceBusNamespace: aspnetbenchmarks
-      arguments: "$(ciProfile) --profile azure2-server-amd64-app --profile azure2-client-load "
-
-# GROUP 10
-
-- job: Baselines_cobalt_cloud_lin
-  displayName: 10- Baselines cobalt-cloud-lin
-  pool: server
-  timeoutInMinutes: 120
-  dependsOn: [Baselines_Database_dv7_arm_ubuntu, Baselines_azure2_amd64]
-  condition: succeededOrFailed()
-  steps:
-  - template: baselines-scenarios.yml
-    parameters:
-      connection: ASPNET Benchmarks Service Bus
-      serviceBusQueueName: azure
       serviceBusNamespace: aspnetbenchmarks
       arguments: "$(ciProfile) --profile cobalt-cloud-lin-server-app --profile cobalt-cloud-lin-client-load "
 
 - job: Baselines_cobalt_cloud_lin_azl3_dual
-  displayName: 10- Baselines cobalt-cloud-lin-azl3-dual
+  displayName: 5- Baselines cobalt-cloud-lin-azl3-dual
   pool: server
   timeoutInMinutes: 120
-  dependsOn: [Baselines_Database_dv7_arm_ubuntu, Baselines_azure2_amd64]
+  dependsOn: [Containers_dv7_arm_ubuntu, Baselines_Database_cobalt_cloud_lin_azl3, Baselines_dv7_amd_azl3, Trends_azure_arm64]
   condition: succeededOrFailed()
   steps:
   - template: baselines-scenarios.yml
     parameters:
       connection: ASPNET Benchmarks Service Bus
-      serviceBusQueueName: azurearm64
+      serviceBusQueueName: azure3
       serviceBusNamespace: aspnetbenchmarks
       arguments: "$(ciProfile) --profile cobalt-cloud-lin-server-azure-linux3-app --profile cobalt-cloud-lin-db-load "
 
-# GROUP 11
-
-- job: Baselines_dv7_amd_azl3
-  displayName: 11- Baselines dv7-amd-azl3
-  pool: server
-  timeoutInMinutes: 120
-  dependsOn: [Baselines_cobalt_cloud_lin, Baselines_cobalt_cloud_lin_azl3_dual]
-  condition: succeededOrFailed()
-  steps:
-  - template: baselines-scenarios.yml
-    parameters:
-      connection: ASPNET Benchmarks Service Bus
-      serviceBusQueueName: azure
-      serviceBusNamespace: aspnetbenchmarks
-      arguments: "$(ciProfile) --profile dv7-amd-azl3-app --profile dv7-amd-ubuntu-load "
-
 - job: Baselines_dv7_arm_azl3
-  displayName: 11- Baselines dv7-arm-azl3
+  displayName: 5- Baselines dv7-arm-azl3
   pool: server
   timeoutInMinutes: 120
-  dependsOn: [Baselines_cobalt_cloud_lin, Baselines_cobalt_cloud_lin_azl3_dual]
+  dependsOn: [Containers_dv7_arm_ubuntu, Baselines_Database_cobalt_cloud_lin_azl3, Baselines_dv7_amd_azl3, Trends_azure_arm64]
   condition: succeededOrFailed()
   steps:
   - template: baselines-scenarios.yml
     parameters:
       connection: ASPNET Benchmarks Service Bus
-      serviceBusQueueName: azurearm64
+      serviceBusQueueName: azure4
       serviceBusNamespace: aspnetbenchmarks
       arguments: "$(ciProfile) --profile dv7-arm-azl3-app --profile dv7-arm-ubuntu-load "
 
-# GROUP 12
+# GROUP 6
 
-- job: Baselines_dv7_amd_ubuntu
-  displayName: 12- Baselines dv7-amd-ubuntu
+- job: Baselines_Database_dv7_amd_ubuntu
+  displayName: 6- Baselines Database dv7-amd-ubuntu
   pool: server
   timeoutInMinutes: 120
-  dependsOn: [Baselines_dv7_amd_azl3, Baselines_dv7_arm_azl3]
+  dependsOn: [Baselines_Database_dv7_amd_azl3, Baselines_cobalt_cloud_lin, Baselines_cobalt_cloud_lin_azl3_dual, Baselines_dv7_arm_azl3]
   condition: succeededOrFailed()
   steps:
-  - template: baselines-scenarios.yml
+  - template: baselines-database-scenarios.yml
     parameters:
       connection: ASPNET Benchmarks Service Bus
       serviceBusQueueName: azure
       serviceBusNamespace: aspnetbenchmarks
-      arguments: "$(ciProfile) --profile dv7-amd-ubuntu-app --profile dv7-amd-azl3-load "
+      arguments: "$(ciProfile) --profile dv7-amd-ubuntu-app --profile dv7-amd-azl3-load --profile dv7-db-db "
 
 - job: Baselines_dv7_arm_ubuntu
-  displayName: 12- Baselines dv7-arm-ubuntu
+  displayName: 6- Baselines dv7-arm-ubuntu
   pool: server
   timeoutInMinutes: 120
-  dependsOn: [Baselines_dv7_amd_azl3, Baselines_dv7_arm_azl3]
+  dependsOn: [Baselines_Database_dv7_amd_azl3, Baselines_cobalt_cloud_lin, Baselines_cobalt_cloud_lin_azl3_dual, Baselines_dv7_arm_azl3]
   condition: succeededOrFailed()
   steps:
   - template: baselines-scenarios.yml
@@ -388,133 +348,157 @@ jobs:
       serviceBusNamespace: aspnetbenchmarks
       arguments: "$(ciProfile) --profile dv7-arm-ubuntu-app --profile dv7-arm-azl3-load "
 
-# GROUP 13
-
 - job: MVC_cobalt_cloud_lin
-  displayName: 13- MVC cobalt-cloud-lin
+  displayName: 6- MVC cobalt-cloud-lin
   pool: server
   timeoutInMinutes: 120
-  dependsOn: [Baselines_dv7_amd_ubuntu, Baselines_dv7_arm_ubuntu]
+  dependsOn: [Baselines_Database_dv7_amd_azl3, Baselines_cobalt_cloud_lin, Baselines_cobalt_cloud_lin_azl3_dual, Baselines_dv7_arm_azl3]
   condition: succeededOrFailed()
   steps:
   - template: mvc-scenarios.yml
     parameters:
       connection: ASPNET Benchmarks Service Bus
-      serviceBusQueueName: azure
+      serviceBusQueueName: azure3
       serviceBusNamespace: aspnetbenchmarks
       arguments: "$(ciProfile) --profile cobalt-cloud-lin-server-app --profile cobalt-cloud-lin-client-load --profile cobalt-cloud-lin-db-db "
 
-- job: Trends_azure_arm64
-  displayName: 13- Trends azure-arm64
+- job: Trends_azure2_amd64
+  displayName: 6- Trends azure2-amd64
   pool: server
   timeoutInMinutes: 120
-  dependsOn: [Baselines_dv7_amd_ubuntu, Baselines_dv7_arm_ubuntu]
+  dependsOn: [Baselines_Database_dv7_amd_azl3, Baselines_cobalt_cloud_lin, Baselines_cobalt_cloud_lin_azl3_dual, Baselines_dv7_arm_azl3]
   condition: succeededOrFailed()
   steps:
   - template: trend-scenarios.yml
     parameters:
       connection: ASPNET Benchmarks Service Bus
-      serviceBusQueueName: azurearm64
+      serviceBusQueueName: azure4
       serviceBusNamespace: aspnetbenchmarks
-      arguments: "$(ciProfile) --profile azure-server-arm64-app --profile azure-client-load "
+      arguments: "$(ciProfile) --profile azure2-server-amd64-app --profile azure2-client-load "
 
-# GROUP 14
+# GROUP 7
 
-- job: MVC_cobalt_cloud_lin_azl3
-  displayName: 14- MVC cobalt-cloud-lin-azl3
+- job: Baselines_Database_dv7_arm_azl3
+  displayName: 7- Baselines Database dv7-arm-azl3
   pool: server
   timeoutInMinutes: 120
-  dependsOn: [MVC_cobalt_cloud_lin, Trends_azure_arm64]
+  dependsOn: [Baselines_Database_dv7_amd_ubuntu, Baselines_dv7_arm_ubuntu, MVC_cobalt_cloud_lin, Trends_azure2_amd64]
+  condition: succeededOrFailed()
+  steps:
+  - template: baselines-database-scenarios.yml
+    parameters:
+      connection: ASPNET Benchmarks Service Bus
+      serviceBusQueueName: azure
+      serviceBusNamespace: aspnetbenchmarks
+      arguments: "$(ciProfile) --profile dv7-arm-azl3-app --profile dv7-arm-ubuntu-load --profile dv7-db-db "
+
+- job: Baselines_dv7_amd_ubuntu
+  displayName: 7- Baselines dv7-amd-ubuntu
+  pool: server
+  timeoutInMinutes: 120
+  dependsOn: [Baselines_Database_dv7_amd_ubuntu, Baselines_dv7_arm_ubuntu, MVC_cobalt_cloud_lin, Trends_azure2_amd64]
+  condition: succeededOrFailed()
+  steps:
+  - template: baselines-scenarios.yml
+    parameters:
+      connection: ASPNET Benchmarks Service Bus
+      serviceBusQueueName: azurearm64
+      serviceBusNamespace: aspnetbenchmarks
+      arguments: "$(ciProfile) --profile dv7-amd-ubuntu-app --profile dv7-amd-azl3-load "
+
+- job: MVC_cobalt_cloud_lin_azl3
+  displayName: 7- MVC cobalt-cloud-lin-azl3
+  pool: server
+  timeoutInMinutes: 120
+  dependsOn: [Baselines_Database_dv7_amd_ubuntu, Baselines_dv7_arm_ubuntu, MVC_cobalt_cloud_lin, Trends_azure2_amd64]
   condition: succeededOrFailed()
   steps:
   - template: mvc-scenarios.yml
     parameters:
       connection: ASPNET Benchmarks Service Bus
-      serviceBusQueueName: azure
+      serviceBusQueueName: azure3
       serviceBusNamespace: aspnetbenchmarks
       arguments: "$(ciProfile) --profile cobalt-cloud-lin-server-azure-linux3-app --profile cobalt-cloud-lin-client-load --profile cobalt-cloud-lin-db-db "
 
-- job: Trends_azure2_amd64
-  displayName: 14- Trends azure2-amd64
+- job: Trends_idna_amd_lin
+  displayName: 7- Trends idna-amd-lin
   pool: server
   timeoutInMinutes: 120
-  dependsOn: [MVC_cobalt_cloud_lin, Trends_azure_arm64]
+  dependsOn: [Baselines_Database_dv7_amd_ubuntu, Baselines_dv7_arm_ubuntu, MVC_cobalt_cloud_lin, Trends_azure2_amd64]
+  condition: succeededOrFailed()
+  steps:
+  - template: trend-scenarios.yml
+    parameters:
+      connection: ASPNET Benchmarks Service Bus
+      serviceBusQueueName: azure4
+      serviceBusNamespace: aspnetbenchmarks
+      arguments: "$(ciProfile) --profile idna-amd-lin-app --profile idna-intel-lin-load "
+
+# GROUP 8
+
+- job: Baselines_Database_dv7_arm_ubuntu
+  displayName: 8- Baselines Database dv7-arm-ubuntu
+  pool: server
+  timeoutInMinutes: 120
+  dependsOn: [Baselines_Database_dv7_arm_azl3, Baselines_dv7_amd_ubuntu, MVC_cobalt_cloud_lin_azl3, Trends_idna_amd_lin]
+  condition: succeededOrFailed()
+  steps:
+  - template: baselines-database-scenarios.yml
+    parameters:
+      connection: ASPNET Benchmarks Service Bus
+      serviceBusQueueName: azure
+      serviceBusNamespace: aspnetbenchmarks
+      arguments: "$(ciProfile) --profile dv7-arm-ubuntu-app --profile dv7-arm-azl3-load --profile dv7-db-db "
+
+- job: Trends_cobalt_cloud_lin
+  displayName: 8- Trends cobalt-cloud-lin
+  pool: server
+  timeoutInMinutes: 120
+  dependsOn: [Baselines_Database_dv7_arm_azl3, Baselines_dv7_amd_ubuntu, MVC_cobalt_cloud_lin_azl3, Trends_idna_amd_lin]
   condition: succeededOrFailed()
   steps:
   - template: trend-scenarios.yml
     parameters:
       connection: ASPNET Benchmarks Service Bus
       serviceBusQueueName: azurearm64
-      serviceBusNamespace: aspnetbenchmarks
-      arguments: "$(ciProfile) --profile azure2-server-amd64-app --profile azure2-client-load "
-
-# GROUP 15
-
-- job: Trends_cobalt_cloud_lin
-  displayName: 15- Trends cobalt-cloud-lin
-  pool: server
-  timeoutInMinutes: 120
-  dependsOn: [MVC_cobalt_cloud_lin_azl3, Trends_azure2_amd64]
-  condition: succeededOrFailed()
-  steps:
-  - template: trend-scenarios.yml
-    parameters:
-      connection: ASPNET Benchmarks Service Bus
-      serviceBusQueueName: azure
       serviceBusNamespace: aspnetbenchmarks
       arguments: "$(ciProfile) --profile cobalt-cloud-lin-server-app --profile cobalt-cloud-lin-client-load "
 
 - job: Trends_cobalt_cloud_lin_azl3_dual
-  displayName: 15- Trends cobalt-cloud-lin-azl3-dual
+  displayName: 8- Trends cobalt-cloud-lin-azl3-dual
   pool: server
   timeoutInMinutes: 120
-  dependsOn: [MVC_cobalt_cloud_lin_azl3, Trends_azure2_amd64]
+  dependsOn: [Baselines_Database_dv7_arm_azl3, Baselines_dv7_amd_ubuntu, MVC_cobalt_cloud_lin_azl3, Trends_idna_amd_lin]
   condition: succeededOrFailed()
   steps:
   - template: trend-scenarios.yml
     parameters:
       connection: ASPNET Benchmarks Service Bus
-      serviceBusQueueName: azurearm64
+      serviceBusQueueName: azure3
       serviceBusNamespace: aspnetbenchmarks
       arguments: "$(ciProfile) --profile cobalt-cloud-lin-server-azure-linux3-app --profile cobalt-cloud-lin-db-load "
 
-# GROUP 16
-
 - job: Trends_dv7_amd_azl3
-  displayName: 16- Trends dv7-amd-azl3
+  displayName: 8- Trends dv7-amd-azl3
   pool: server
   timeoutInMinutes: 120
-  dependsOn: [Trends_cobalt_cloud_lin, Trends_cobalt_cloud_lin_azl3_dual]
+  dependsOn: [Baselines_Database_dv7_arm_azl3, Baselines_dv7_amd_ubuntu, MVC_cobalt_cloud_lin_azl3, Trends_idna_amd_lin]
   condition: succeededOrFailed()
   steps:
   - template: trend-scenarios.yml
     parameters:
       connection: ASPNET Benchmarks Service Bus
-      serviceBusQueueName: azure
+      serviceBusQueueName: azure4
       serviceBusNamespace: aspnetbenchmarks
       arguments: "$(ciProfile) --profile dv7-amd-azl3-app --profile dv7-amd-ubuntu-load "
 
-- job: Trends_dv7_arm_azl3
-  displayName: 16- Trends dv7-arm-azl3
-  pool: server
-  timeoutInMinutes: 120
-  dependsOn: [Trends_cobalt_cloud_lin, Trends_cobalt_cloud_lin_azl3_dual]
-  condition: succeededOrFailed()
-  steps:
-  - template: trend-scenarios.yml
-    parameters:
-      connection: ASPNET Benchmarks Service Bus
-      serviceBusQueueName: azurearm64
-      serviceBusNamespace: aspnetbenchmarks
-      arguments: "$(ciProfile) --profile dv7-arm-azl3-app --profile dv7-arm-ubuntu-load "
-
-# GROUP 17
+# GROUP 9
 
 - job: Trends_dv7_amd_ubuntu
-  displayName: 17- Trends dv7-amd-ubuntu
+  displayName: 9- Trends dv7-amd-ubuntu
   pool: server
   timeoutInMinutes: 120
-  dependsOn: [Trends_dv7_amd_azl3, Trends_dv7_arm_azl3]
+  dependsOn: [Baselines_Database_dv7_arm_ubuntu, Trends_cobalt_cloud_lin, Trends_cobalt_cloud_lin_azl3_dual, Trends_dv7_amd_azl3]
   condition: succeededOrFailed()
   steps:
   - template: trend-scenarios.yml
@@ -524,11 +508,11 @@ jobs:
       serviceBusNamespace: aspnetbenchmarks
       arguments: "$(ciProfile) --profile dv7-amd-ubuntu-app --profile dv7-amd-azl3-load "
 
-- job: Trends_dv7_arm_ubuntu
-  displayName: 17- Trends dv7-arm-ubuntu
+- job: Trends_dv7_arm_azl3
+  displayName: 9- Trends dv7-arm-azl3
   pool: server
   timeoutInMinutes: 120
-  dependsOn: [Trends_dv7_amd_azl3, Trends_dv7_arm_azl3]
+  dependsOn: [Baselines_Database_dv7_arm_ubuntu, Trends_cobalt_cloud_lin, Trends_cobalt_cloud_lin_azl3_dual, Trends_dv7_amd_azl3]
   condition: succeededOrFailed()
   steps:
   - template: trend-scenarios.yml
@@ -536,45 +520,43 @@ jobs:
       connection: ASPNET Benchmarks Service Bus
       serviceBusQueueName: azurearm64
       serviceBusNamespace: aspnetbenchmarks
-      arguments: "$(ciProfile) --profile dv7-arm-ubuntu-app --profile dv7-arm-azl3-load "
-
-# GROUP 18
-
-- job: Trends_idna_amd_lin
-  displayName: 18- Trends idna-amd-lin
-  pool: server
-  timeoutInMinutes: 120
-  dependsOn: [Trends_dv7_amd_ubuntu, Trends_dv7_arm_ubuntu]
-  condition: succeededOrFailed()
-  steps:
-  - template: trend-scenarios.yml
-    parameters:
-      connection: ASPNET Benchmarks Service Bus
-      serviceBusQueueName: azure
-      serviceBusNamespace: aspnetbenchmarks
-      arguments: "$(ciProfile) --profile idna-amd-lin-app --profile idna-intel-lin-load "
+      arguments: "$(ciProfile) --profile dv7-arm-azl3-app --profile dv7-arm-ubuntu-load "
 
 - job: Trends_idna_amd_win
-  displayName: 18- Trends idna-amd-win
+  displayName: 9- Trends idna-amd-win
   pool: server
   timeoutInMinutes: 120
-  dependsOn: [Trends_dv7_amd_ubuntu, Trends_dv7_arm_ubuntu]
+  dependsOn: [Baselines_Database_dv7_arm_ubuntu, Trends_cobalt_cloud_lin, Trends_cobalt_cloud_lin_azl3_dual, Trends_dv7_amd_azl3]
   condition: succeededOrFailed()
   steps:
   - template: trend-scenarios.yml
     parameters:
       connection: ASPNET Benchmarks Service Bus
-      serviceBusQueueName: azurearm64
+      serviceBusQueueName: azure3
       serviceBusNamespace: aspnetbenchmarks
       arguments: "$(ciProfile) --profile idna-amd-win-app --profile azure2-db-load "
 
-# GROUP 19
-
 - job: Trends_idna_intel_lin
-  displayName: 19- Trends idna-intel-lin
+  displayName: 9- Trends idna-intel-lin
   pool: server
   timeoutInMinutes: 120
-  dependsOn: [Trends_idna_amd_lin, Trends_idna_amd_win]
+  dependsOn: [Baselines_Database_dv7_arm_ubuntu, Trends_cobalt_cloud_lin, Trends_cobalt_cloud_lin_azl3_dual, Trends_dv7_amd_azl3]
+  condition: succeededOrFailed()
+  steps:
+  - template: trend-scenarios.yml
+    parameters:
+      connection: ASPNET Benchmarks Service Bus
+      serviceBusQueueName: azure4
+      serviceBusNamespace: aspnetbenchmarks
+      arguments: "$(ciProfile) --profile idna-intel-lin-app --profile idna-amd-lin-load "
+
+# GROUP 10
+
+- job: Trends_dv7_arm_ubuntu
+  displayName: 10- Trends dv7-arm-ubuntu
+  pool: server
+  timeoutInMinutes: 120
+  dependsOn: [Trends_dv7_amd_ubuntu, Trends_dv7_arm_azl3, Trends_idna_amd_win, Trends_idna_intel_lin]
   condition: succeededOrFailed()
   steps:
   - template: trend-scenarios.yml
@@ -582,13 +564,13 @@ jobs:
       connection: ASPNET Benchmarks Service Bus
       serviceBusQueueName: azure
       serviceBusNamespace: aspnetbenchmarks
-      arguments: "$(ciProfile) --profile idna-intel-lin-app --profile idna-amd-lin-load "
+      arguments: "$(ciProfile) --profile dv7-arm-ubuntu-app --profile dv7-arm-azl3-load "
 
 - job: Trends_idna_intel_win
-  displayName: 19- Trends idna-intel-win
+  displayName: 10- Trends idna-intel-win
   pool: server
   timeoutInMinutes: 120
-  dependsOn: [Trends_idna_amd_lin, Trends_idna_amd_win]
+  dependsOn: [Trends_dv7_amd_ubuntu, Trends_dv7_arm_azl3, Trends_idna_amd_win, Trends_idna_intel_lin]
   condition: succeededOrFailed()
   steps:
   - template: trend-scenarios.yml
@@ -598,43 +580,41 @@ jobs:
       serviceBusNamespace: aspnetbenchmarks
       arguments: "$(ciProfile) --profile idna-intel-win-app --profile azure2-db-load "
 
-# GROUP 20
-
 - job: Minimal_Todo_azure_arm64
-  displayName: 20- Minimal Todo azure-arm64
+  displayName: 10- Minimal Todo azure-arm64
   pool: server
   timeoutInMinutes: 150
-  dependsOn: [Trends_idna_intel_lin, Trends_idna_intel_win]
+  dependsOn: [Trends_dv7_amd_ubuntu, Trends_dv7_arm_azl3, Trends_idna_amd_win, Trends_idna_intel_lin]
   condition: succeededOrFailed()
   steps:
   - template: minimal-todo-scenarios.yml
     parameters:
       connection: ASPNET Benchmarks Service Bus
-      serviceBusQueueName: azure
+      serviceBusQueueName: azure3
       serviceBusNamespace: aspnetbenchmarks
       arguments: "$(ciProfile) --profile azure-server-arm64-app --profile azure-client-load "
 
 - job: Minimal_Todo_cobalt_cloud_lin
-  displayName: 20- Minimal Todo cobalt-cloud-lin
+  displayName: 10- Minimal Todo cobalt-cloud-lin
   pool: server
   timeoutInMinutes: 150
-  dependsOn: [Trends_idna_intel_lin, Trends_idna_intel_win]
+  dependsOn: [Trends_dv7_amd_ubuntu, Trends_dv7_arm_azl3, Trends_idna_amd_win, Trends_idna_intel_lin]
   condition: succeededOrFailed()
   steps:
   - template: minimal-todo-scenarios.yml
     parameters:
       connection: ASPNET Benchmarks Service Bus
-      serviceBusQueueName: azurearm64
+      serviceBusQueueName: azure4
       serviceBusNamespace: aspnetbenchmarks
       arguments: "$(ciProfile) --profile cobalt-cloud-lin-server-app --profile cobalt-cloud-lin-client-load "
 
-# GROUP 21
+# GROUP 11
 
 - job: Minimal_Todo_dv7_arm_azl3
-  displayName: 21- Minimal Todo dv7-arm-azl3
+  displayName: 11- Minimal Todo dv7-arm-azl3
   pool: server
   timeoutInMinutes: 150
-  dependsOn: [Minimal_Todo_azure_arm64, Minimal_Todo_cobalt_cloud_lin]
+  dependsOn: [Trends_dv7_arm_ubuntu, Trends_idna_intel_win, Minimal_Todo_azure_arm64, Minimal_Todo_cobalt_cloud_lin]
   condition: succeededOrFailed()
   steps:
   - template: minimal-todo-scenarios.yml
@@ -645,10 +625,10 @@ jobs:
       arguments: "$(ciProfile) --profile dv7-arm-azl3-app --profile dv7-arm-ubuntu-load "
 
 - job: Trends_Database_azure_arm64
-  displayName: 21- Trends Database azure-arm64
+  displayName: 11- Trends Database azure-arm64
   pool: server
   timeoutInMinutes: 120
-  dependsOn: [Minimal_Todo_azure_arm64, Minimal_Todo_cobalt_cloud_lin]
+  dependsOn: [Trends_dv7_arm_ubuntu, Trends_idna_intel_win, Minimal_Todo_azure_arm64, Minimal_Todo_cobalt_cloud_lin]
   condition: succeededOrFailed()
   steps:
   - template: trend-database-scenarios.yml
@@ -658,13 +638,41 @@ jobs:
       serviceBusNamespace: aspnetbenchmarks
       arguments: "$(ciProfile) --profile azure-server-arm64-app --profile azure-client-load --profile azure-db-db "
 
-# GROUP 22
+- job: Trends_Database_azure2_amd64
+  displayName: 11- Trends Database azure2-amd64
+  pool: server
+  timeoutInMinutes: 120
+  dependsOn: [Trends_dv7_arm_ubuntu, Trends_idna_intel_win, Minimal_Todo_azure_arm64, Minimal_Todo_cobalt_cloud_lin]
+  condition: succeededOrFailed()
+  steps:
+  - template: trend-database-scenarios.yml
+    parameters:
+      connection: ASPNET Benchmarks Service Bus
+      serviceBusQueueName: azure3
+      serviceBusNamespace: aspnetbenchmarks
+      arguments: "$(ciProfile) --profile azure2-server-amd64-app --profile azure2-client-load --profile azure2-db-db "
+
+- job: Trends_Database_cobalt_cloud_lin
+  displayName: 11- Trends Database cobalt-cloud-lin
+  pool: server
+  timeoutInMinutes: 120
+  dependsOn: [Trends_dv7_arm_ubuntu, Trends_idna_intel_win, Minimal_Todo_azure_arm64, Minimal_Todo_cobalt_cloud_lin]
+  condition: succeededOrFailed()
+  steps:
+  - template: trend-database-scenarios.yml
+    parameters:
+      connection: ASPNET Benchmarks Service Bus
+      serviceBusQueueName: azure4
+      serviceBusNamespace: aspnetbenchmarks
+      arguments: "$(ciProfile) --profile cobalt-cloud-lin-server-app --profile cobalt-cloud-lin-client-load --profile cobalt-cloud-lin-db-db "
+
+# GROUP 12
 
 - job: Minimal_Todo_dv7_arm_ubuntu
-  displayName: 22- Minimal Todo dv7-arm-ubuntu
+  displayName: 12- Minimal Todo dv7-arm-ubuntu
   pool: server
   timeoutInMinutes: 150
-  dependsOn: [Minimal_Todo_dv7_arm_azl3, Trends_Database_azure_arm64]
+  dependsOn: [Minimal_Todo_dv7_arm_azl3, Trends_Database_azure_arm64, Trends_Database_azure2_amd64, Trends_Database_cobalt_cloud_lin]
   condition: succeededOrFailed()
   steps:
   - template: minimal-todo-scenarios.yml
@@ -674,87 +682,57 @@ jobs:
       serviceBusNamespace: aspnetbenchmarks
       arguments: "$(ciProfile) --profile dv7-arm-ubuntu-app --profile dv7-arm-azl3-load "
 
-- job: Trends_Database_azure2_amd64
-  displayName: 22- Trends Database azure2-amd64
-  pool: server
-  timeoutInMinutes: 120
-  dependsOn: [Minimal_Todo_dv7_arm_azl3, Trends_Database_azure_arm64]
-  condition: succeededOrFailed()
-  steps:
-  - template: trend-database-scenarios.yml
-    parameters:
-      connection: ASPNET Benchmarks Service Bus
-      serviceBusQueueName: azurearm64
-      serviceBusNamespace: aspnetbenchmarks
-      arguments: "$(ciProfile) --profile azure2-server-amd64-app --profile azure2-client-load --profile azure2-db-db "
-
-# GROUP 23
-
-- job: Trends_Database_cobalt_cloud_lin
-  displayName: 23- Trends Database cobalt-cloud-lin
-  pool: server
-  timeoutInMinutes: 120
-  dependsOn: [Minimal_Todo_dv7_arm_ubuntu, Trends_Database_azure2_amd64]
-  condition: succeededOrFailed()
-  steps:
-  - template: trend-database-scenarios.yml
-    parameters:
-      connection: ASPNET Benchmarks Service Bus
-      serviceBusQueueName: azure
-      serviceBusNamespace: aspnetbenchmarks
-      arguments: "$(ciProfile) --profile cobalt-cloud-lin-server-app --profile cobalt-cloud-lin-client-load --profile cobalt-cloud-lin-db-db "
-
-- job: Trends_Database_dv7_amd_azl3
-  displayName: 23- Trends Database dv7-amd-azl3
-  pool: server
-  timeoutInMinutes: 120
-  dependsOn: [Minimal_Todo_dv7_arm_ubuntu, Trends_Database_azure2_amd64]
-  condition: succeededOrFailed()
-  steps:
-  - template: trend-database-scenarios.yml
-    parameters:
-      connection: ASPNET Benchmarks Service Bus
-      serviceBusQueueName: azurearm64
-      serviceBusNamespace: aspnetbenchmarks
-      arguments: "$(ciProfile) --profile dv7-amd-azl3-app --profile dv7-amd-ubuntu-load --profile dv7-db-db "
-
-# GROUP 24
-
 - job: Trends_Database_cobalt_cloud_lin_azl3
-  displayName: 24- Trends Database cobalt-cloud-lin-azl3
+  displayName: 12- Trends Database cobalt-cloud-lin-azl3
   pool: server
   timeoutInMinutes: 120
-  dependsOn: [Trends_Database_cobalt_cloud_lin, Trends_Database_dv7_amd_azl3]
+  dependsOn: [Minimal_Todo_dv7_arm_azl3, Trends_Database_azure_arm64, Trends_Database_azure2_amd64, Trends_Database_cobalt_cloud_lin]
   condition: succeededOrFailed()
   steps:
   - template: trend-database-scenarios.yml
     parameters:
       connection: ASPNET Benchmarks Service Bus
-      serviceBusQueueName: azure
+      serviceBusQueueName: azurearm64
       serviceBusNamespace: aspnetbenchmarks
       arguments: "$(ciProfile) --profile cobalt-cloud-lin-server-azure-linux3-app --profile cobalt-cloud-lin-client-load --profile cobalt-cloud-lin-db-db "
 
-- job: Trends_Database_dv7_amd_ubuntu
-  displayName: 24- Trends Database dv7-amd-ubuntu
+- job: Trends_Database_dv7_amd_azl3
+  displayName: 12- Trends Database dv7-amd-azl3
   pool: server
   timeoutInMinutes: 120
-  dependsOn: [Trends_Database_cobalt_cloud_lin, Trends_Database_dv7_amd_azl3]
+  dependsOn: [Minimal_Todo_dv7_arm_azl3, Trends_Database_azure_arm64, Trends_Database_azure2_amd64, Trends_Database_cobalt_cloud_lin]
   condition: succeededOrFailed()
   steps:
   - template: trend-database-scenarios.yml
     parameters:
       connection: ASPNET Benchmarks Service Bus
-      serviceBusQueueName: azurearm64
+      serviceBusQueueName: azure3
+      serviceBusNamespace: aspnetbenchmarks
+      arguments: "$(ciProfile) --profile dv7-amd-azl3-app --profile dv7-amd-ubuntu-load --profile dv7-db-db "
+
+# GROUP 13
+
+- job: Trends_Database_dv7_amd_ubuntu
+  displayName: 13- Trends Database dv7-amd-ubuntu
+  pool: server
+  timeoutInMinutes: 120
+  dependsOn: [Minimal_Todo_dv7_arm_ubuntu, Trends_Database_cobalt_cloud_lin_azl3, Trends_Database_dv7_amd_azl3]
+  condition: succeededOrFailed()
+  steps:
+  - template: trend-database-scenarios.yml
+    parameters:
+      connection: ASPNET Benchmarks Service Bus
+      serviceBusQueueName: azure
       serviceBusNamespace: aspnetbenchmarks
       arguments: "$(ciProfile) --profile dv7-amd-ubuntu-app --profile dv7-amd-azl3-load --profile dv7-db-db "
 
-# GROUP 25
+# GROUP 14
 
 - job: Trends_Database_dv7_arm_azl3
-  displayName: 25- Trends Database dv7-arm-azl3
+  displayName: 14- Trends Database dv7-arm-azl3
   pool: server
   timeoutInMinutes: 120
-  dependsOn: [Trends_Database_cobalt_cloud_lin_azl3, Trends_Database_dv7_amd_ubuntu]
+  dependsOn: [Trends_Database_dv7_amd_ubuntu]
   condition: succeededOrFailed()
   steps:
   - template: trend-database-scenarios.yml
@@ -764,10 +742,10 @@ jobs:
       serviceBusNamespace: aspnetbenchmarks
       arguments: "$(ciProfile) --profile dv7-arm-azl3-app --profile dv7-arm-ubuntu-load --profile dv7-db-db "
 
-# GROUP 26
+# GROUP 15
 
 - job: Trends_Database_dv7_arm_ubuntu
-  displayName: 26- Trends Database dv7-arm-ubuntu
+  displayName: 15- Trends Database dv7-arm-ubuntu
   pool: server
   timeoutInMinutes: 120
   dependsOn: [Trends_Database_dv7_arm_azl3]

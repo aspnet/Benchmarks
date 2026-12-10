@@ -6,7 +6,9 @@
         "schedule": "0 2/12 * * *",
         "queues": [
             "azure",
-            "azurearm64"
+            "azurearm64",
+            "azure3",
+            "azure4"
         ],
         "yaml_generation": {
             "target_yaml_count": 1,
