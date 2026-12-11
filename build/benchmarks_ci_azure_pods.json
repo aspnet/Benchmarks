@@ -70,6 +70,14 @@
             "timeout": 150
         },
         {
+            "name": "Medium Event Pipeline",
+            "template": "medium-event-pipeline-scenarios.yml",
+            "type": 3,
+            "pods": ["cobalt-cloud-lin"],
+            "estimated_runtime": 20.0,
+            "timeout": 120
+        },
+        {
             "name": "Containers",
             "template": "containers-scenarios.yml",
             "type": 3,

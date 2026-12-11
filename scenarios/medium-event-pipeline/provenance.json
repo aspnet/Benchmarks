@@ -1,0 +1,207 @@
+{
+  "provenanceStatus": "legacy-pre-golden-path",
+  "admissionStatus": "not-established",
+  "sourceRepository": "https://dev.azure.com/dnceng/internal/_git/dotnet-performance-tools",
+  "sourceRevision": "4d80379c6e38bfa5bb1c1125989e15dce52aeb33",
+  "sourceRevisionNote": "Published archive commit on branch parkerbibus/medium-apps (draft PR 69377). Every source and sourceSha256 below was re-verified against this commit's blobs.",
+  "checkpointLineage": {
+    "importRevision": "95d9fe0a62c1e7f9f078cdeacd5c38d318a6cdf9",
+    "earlierImportRevision": "1afa55557bea843cab901677eabd98e17f11c473",
+    "note": "Local checkpoint commits the files were originally imported from; not in the published branch history and may not be fetchable. File hashes are unchanged."
+  },
+  "sourceRoot": "skills/generated-scenario-workflow/scenarios/medium-event-pipeline",
+  "specificationSha256": "c1c847589aa5b758d504a227027ac9742a8116d646698de42d57670c5b79532d",
+  "files": [
+    {
+      "file": "csharp/Accounting.cs",
+      "source": "campaigns/medium-stable-v1.1-20261022/outputs/csharp-04/Accounting.cs",
+      "sha256": "107f3e7646310eee370a040521a7fed9c6314b71860c98ed11621eb637ac5643"
+    },
+    {
+      "file": "csharp/AckReader.cs",
+      "source": "campaigns/medium-stable-v1.1-20261022/outputs/csharp-04/AckReader.cs",
+      "sha256": "40f118a1d7a2a57b8c30752c11484f6426a99cf3e2d61126a87c1cfa11c7e73d"
+    },
+    {
+      "file": "csharp/Contract.cs",
+      "source": "campaigns/medium-stable-v1.1-20261022/outputs/csharp-04/Contract.cs",
+      "sha256": "5a3ca319a0917525586669cde5c4f137f6f4e5a74b2e2dd670fa7bc6747544f3"
+    },
+    {
+      "file": "csharp/Directory.Build.props",
+      "source": "campaigns/medium-stable-v1.1-20261022/outputs/csharp-04/Directory.Build.props",
+      "sha256": "5c10e0dca89d53fa828e2b8ad817f7ddeccb7775bef36c1e75dba0d87a103ee6"
+    },
+    {
+      "file": "csharp/Directory.Build.targets",
+      "source": "campaigns/medium-stable-v1.1-20261022/outputs/csharp-04/Directory.Build.targets",
+      "sha256": "5c10e0dca89d53fa828e2b8ad817f7ddeccb7775bef36c1e75dba0d87a103ee6"
+    },
+    {
+      "file": "csharp/MediumPipeline.csproj",
+      "source": "campaigns/medium-stable-v1.1-20261022/outputs/csharp-04/MediumPipeline.csproj",
+      "sha256": "01d5e9c8300e441ace8b38afb18add8cf434e116f76e9aeaf5ff57ff299c1205"
+    },
+    {
+      "file": "csharp/NuGet.Config",
+      "source": "campaigns/medium-stable-v1.1-20261022/outputs/csharp-04/NuGet.Config",
+      "sha256": "07d0c144b87fb7c9234dabfd4d3cfcc3699ec34880b081e1614f550e97f37a4e"
+    },
+    {
+      "file": "csharp/Pipeline.cs",
+      "source": "campaigns/medium-stable-v1.1-20261022/outputs/csharp-04/Pipeline.cs",
+      "sha256": "9c6f6f9c8662fcb86d7c39364d9c59b5933e6efd90403c676398e88d9d5e8b14"
+    },
+    {
+      "file": "csharp/Program.cs",
+      "source": "campaigns/medium-stable-v1.1-20261022/outputs/csharp-04/Program.cs",
+      "sha256": "69ed7b5f07fb5c976de5687262d3b4b1c067c96797a0eec2ca078a72c4d40735"
+    },
+    {
+      "file": "csharp/Tests/Harness.cs",
+      "source": "campaigns/medium-stable-v1.1-20261022/outputs/csharp-04/Tests/Harness.cs",
+      "sha256": "aa7fbc77bc727dc6e9cbf3e33ab4e38945fdb39a7190d5be18e7f3e6f4e49705"
+    },
+    {
+      "file": "csharp/Tests/Program.cs",
+      "source": "campaigns/medium-stable-v1.1-20261022/outputs/csharp-04/Tests/Program.cs",
+      "sha256": "210d7d99e55567505a46832e2f4f2f0175e0af973303ca1c2d2d1d2a67b8720c"
+    },
+    {
+      "file": "csharp/Tests/Tests.csproj",
+      "source": "campaigns/medium-stable-v1.1-20261022/outputs/csharp-04/Tests/Tests.csproj",
+      "sha256": "0c219396dfdd1b7be5f5562bb31defc7f70246defaa4e3d7401e55a52d40f890"
+    },
+    {
+      "file": "csharp/Tests/packages.lock.json",
+      "source": "campaigns/medium-stable-v1.1-20261022/outputs/csharp-04/Tests/packages.lock.json",
+      "sha256": "7fa05d1e6aa58f43d9cc9ce72e3cfefe4315f03d1ecc796fd4efab2d7943dedb"
+    },
+    {
+      "file": "csharp/global.json",
+      "source": "campaigns/medium-stable-v1.1-20261022/outputs/csharp-04/global.json",
+      "sha256": "ea50bdf4b6edf815598f9abbfbeba7b519c96f220989f389006500d63962c9ac"
+    },
+    {
+      "file": "csharp/packages.lock.json",
+      "source": "campaigns/medium-stable-v1.1-20261022/outputs/csharp-04/packages.lock.json",
+      "sha256": "a4364d81a6de2707d66fbced18fbbc926c882ab96e1d1aebbb17e871285b9d75"
+    },
+    {
+      "file": "go/go.mod",
+      "source": "campaigns/medium-stable-v1.1-20261022/outputs/go-02/go.mod",
+      "sha256": "90d5a8ef56a9ccf6cd37338fa827236a5083a361205e71123ac6f9af8760db3f"
+    },
+    {
+      "file": "go/main.go",
+      "source": "campaigns/medium-stable-v1.1-20261022/outputs/go-02/main.go",
+      "sha256": "af312a318d6d27d47a04f952907326230435a1a815921dc173928cdb5175d2f7"
+    },
+    {
+      "file": "go/model.go",
+      "source": "campaigns/medium-stable-v1.1-20261022/outputs/go-02/model.go",
+      "sha256": "739ccac887e9cfef24518126363d8d392753eef9c04a5bcf8a4ceb6e7f5f733a"
+    },
+    {
+      "file": "go/pipeline.go",
+      "source": "campaigns/medium-stable-v1.1-20261022/outputs/go-02/pipeline.go",
+      "sha256": "e3a0c7adc9cefe41eafc7ded2c0ecb224c474f05848f84e946310523da496050"
+    },
+    {
+      "file": "go/pipeline_test.go",
+      "source": "campaigns/medium-stable-v1.1-20261022/outputs/go-02/pipeline_test.go",
+      "sha256": "2e38e90aafce3e5292a65538da3cd255554548052eec78cf4ff3f159f4e6b016"
+    },
+    {
+      "file": "go/signal_linux_test.go",
+      "source": "campaigns/medium-stable-v1.1-20261022/outputs/go-02/signal_linux_test.go",
+      "sha256": "d1bf5ec5820ac2e9056f27c6259ca8e4a32486f41a91e025a5df576a1e6b5820"
+    },
+    {
+      "file": "receiver/MediumReceiver.csproj",
+      "source": "receiver/MediumReceiver.csproj",
+      "sourceSha256": "1d129e1cb495d6ce02d993f2ce6a1c27ef6a33f19b12e1754ca896efd530bddb",
+      "sha256": "1d129e1cb495d6ce02d993f2ce6a1c27ef6a33f19b12e1754ca896efd530bddb"
+    },
+    {
+      "file": "receiver/Program.cs",
+      "source": "receiver/Program.cs",
+      "sourceSha256": "d3f065b8a6b1c5d6ce4ff28e7a241e7bd2fa8dd2f6a7f889e6bb3020fdad1f66",
+      "sha256": "d3f065b8a6b1c5d6ce4ff28e7a241e7bd2fa8dd2f6a7f889e6bb3020fdad1f66"
+    },
+    {
+      "file": "receiver/ReceiverHost.cs",
+      "source": "receiver/ReceiverHost.cs",
+      "sourceSha256": "e29e480820fbcc7d987836cd90e91d8615a163343f8f4fab2ecbf7fddd4c6325",
+      "sha256": "e29e480820fbcc7d987836cd90e91d8615a163343f8f4fab2ecbf7fddd4c6325"
+    },
+    {
+      "file": "load/launch_load.py",
+      "source": "operator/launch_load.py",
+      "sourceSha256": "ffb3da9b62f1942128cfc027d17fce60f250e2f14cb2defab79ec3f1bc7f8a39",
+      "sha256": "ffb3da9b62f1942128cfc027d17fce60f250e2f14cb2defab79ec3f1bc7f8a39"
+    },
+    {
+      "file": "load/launch_crank_k6.py",
+      "source": "operator/launch_crank_k6.py",
+      "sourceSha256": "8825e9bcb66d0f36ec355466a1cd25c067c44a4f4be88450f906c526f758791e",
+      "sha256": "8825e9bcb66d0f36ec355466a1cd25c067c44a4f4be88450f906c526f758791e"
+    },
+    {
+      "file": "load/events.mjs",
+      "source": "integration/events.mjs",
+      "sourceSha256": "2fd66f16112b275f084c6aec53b55b8b1031a0c48caac0a3fb8c5eba23212a77",
+      "sha256": "2fd66f16112b275f084c6aec53b55b8b1031a0c48caac0a3fb8c5eba23212a77"
+    },
+    {
+      "file": "load/load.js",
+      "source": "integration/load.js",
+      "sourceSha256": "cbeb8ae66629a1390c9d347ac1ead4571688870a286281a9f02f987706f2c31a",
+      "sha256": "cbeb8ae66629a1390c9d347ac1ead4571688870a286281a9f02f987706f2c31a"
+    }
+  ],
+  "derived": [
+    {
+      "file": "csharp/Dockerfile",
+      "source": "operator/prepare_docker.py",
+      "sourceSha256": "ecda52458d0c68fdec3c202117e7b5f8d0b645929ca380bdd47147ce4acb04e5",
+      "sha256": "ae06e5271cb55e05ee746f9d4194df87c01ece2ac0fd50e04fcfe3cda1f463a7",
+      "change": "Render the pinned csharp- recipe for MediumPipeline; the build context is the csharp directory, so the source copy is COPY . ./ instead of COPY source/ ./. The build stage then verifies the context against SOURCES.sha256 (content and exact file set) before building."
+    },
+    {
+      "file": "go/Dockerfile",
+      "source": "operator/prepare_docker.py",
+      "sourceSha256": "ecda52458d0c68fdec3c202117e7b5f8d0b645929ca380bdd47147ce4acb04e5",
+      "sha256": "b68b445b64cfac9d5a0e5b4cc1ea046f76a43cc9e16e29135a430049b2d4ccb5",
+      "change": "Render the pinned go- recipe; the build context is the go directory, so the source copy is COPY . ./ instead of COPY source/ ./. The build stage then verifies the context against SOURCES.sha256 (content and exact file set) before building."
+    },
+    {
+      "file": "csharp/.dockerignore",
+      "sha256": "c025266772411077a6428b8838a5b3417aa8fb7af2b78a6cb7697892b3530c2d",
+      "change": "Excludes local build outputs plus the Dockerfile and .dockerignore from the csharp build context, so COPY . ./ yields exactly the SOURCES.sha256 file set."
+    },
+    {
+      "file": "go/.dockerignore",
+      "sha256": "b512e73de020dde672a8b752f1d837cc55a013e1023c09f36d8b51fae0e63b0e",
+      "change": "Excludes the local app-run output plus the Dockerfile and .dockerignore from the go build context, so COPY . ./ yields exactly the SOURCES.sha256 file set."
+    },
+    {
+      "file": "csharp/Tests/fixtures.json",
+      "source": "fixtures-v1.1.json",
+      "sourceSha256": "b9ad1d77b34f59435fe0a84d8f41809cde4fc6530207581941f96e20924f6dc5",
+      "change": "Project lookup and validEvents/malformedEvents input and expected data only."
+    },
+    {
+      "file": "csharp/SOURCES.sha256",
+      "source": "csharp files in this table plus derived csharp files",
+      "sha256": "1a919a6eb5ed9d247c512ccd729ca13cf0bb3ce0b89d4d335df8e0fdc9a4f042",
+      "change": "Generated sha256sum manifest of every tracked file in the csharp Docker build context."
+    },
+    {
+      "file": "go/SOURCES.sha256",
+      "source": "go files in this table plus derived go files",
+      "sha256": "d5264a883ee259c4c2a6121c21fbef0a8283bb4c9c8f87f803a19961a33b50b5",
+      "change": "Generated sha256sum manifest of every tracked file in the go Docker build context."
+    }
+  ]
+}

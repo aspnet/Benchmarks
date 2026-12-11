@@ -1,0 +1,77 @@
+# Medium event pipeline: C#04/Go02 Docker and native C#04, each at the
+# 1cpu and 2cpu profiles of scenarios/medium-event-pipeline. Native C# runs
+# every regular slot; the Docker C# and Go pair runs together on the shared
+# weekly slot (once per 14 half-days per pipeline/pod).
+# Needs a three-machine pod: the sut profile hosts the application, the load
+# profile's machine hosts the receiver and the db profile's machine hosts the
+# load generator (see the scenario README).
+parameters:
+- name: arguments
+  type: string
+  default: ''
+- name: connection
+  type: string
+  default: ''
+- name: serviceBusQueueName
+  type: string
+  default: ''
+- name: serviceBusNamespace
+  type: string
+  default: ''
+- name: condition
+  type: string
+  default: 'true'
+- name: scenarios
+  type: object
+  default:
+  - name: csharp-native
+    displayName: C# native
+    runCode: 'a3'
+    arguments: --scenario csharp-native --property medium/language=csharp --property medium/execution=native --property medium/framework=net10.0
+    condition: 'true'
+  - name: csharp
+    displayName: C# Docker
+    runCode: 'a1'
+    arguments: --scenario csharp --property medium/language=csharp --property medium/execution=docker --property medium/framework=net10.0
+    condition: Math.round(Date.now() / 43200000) % 14 == 0
+  - name: go
+    displayName: Go Docker
+    runCode: 'a2'
+    arguments: --scenario go --property medium/language=go --property medium/execution=docker --property medium/framework=net-http
+    condition: Math.round(Date.now() / 43200000) % 14 == 0
+
+- name: sizes
+  type: object
+  default:
+  - profile: 1cpu
+    displayName: 1 CPU - 1 GiB - 2200 EPS
+    runCode: '01'
+    cpu: 1.0
+    memoryBytes: 1073741824
+    rate: 2200
+  - profile: 2cpu
+    displayName: 2 CPU - 1 GiB - 3300 EPS
+    runCode: '02'
+    cpu: 2.0
+    memoryBytes: 1073741824
+    rate: 3300
+
+steps:
+- ${{ each scenario in parameters.scenarios }}:
+  - ${{ each size in parameters.sizes }}:
+    - task: PublishToAzureServiceBus@2
+      condition: succeededOrFailed()
+      displayName: Medium Event Pipeline ${{ scenario.displayName }} - ${{ size.displayName }}
+      timeoutInMinutes: 15
+      inputs:
+        connectedServiceName: ${{ parameters.connection }}
+        serviceBusQueueName: ${{ parameters.serviceBusQueueName }}
+        serviceBusNamespace: ${{ parameters.serviceBusNamespace }}
+        waitForCompletion: true
+        useDataContractSerializer: "false"
+        messageBody: |
+          {
+            "name": "crank",
+            "condition": "(${{ parameters.condition }}) && (${{ scenario.condition }})",
+            "args": [ "--session $(session) $(mediumEventPipelineJobs) ${{ scenario.arguments }} --profile ${{ size.profile }} --receiver.sources.app.branchOrCommit \"#$(Build.SourceVersion)\" --application.sources.app.branchOrCommit \"#$(Build.SourceVersion)\" --load.sources.app.branchOrCommit \"#$(Build.SourceVersion)\" --variable mediumRunCase=${{ scenario.runCode }}${{ size.runCode }} --variable mediumRunBuild=$(Build.BuildId) --variable duration=60 --property scenario=MediumEventPipeline-${{ scenario.name }}-${{ size.profile }} --property size=${{ size.profile }} --property medium/scenario=medium-event-pipeline-v1 --property medium/ratePolicy=cpu-profile-fixed-v1 --property cpu=${{ size.cpu }} --property memoryBytes=${{ size.memoryBytes }} --property rate=${{ size.rate }} --property medium/cpu=${{ size.cpu }} --property medium/memoryBytes=${{ size.memoryBytes }} --property medium/rate=${{ size.rate }} ${{ parameters.arguments }} $(azureProfile) --config https://raw.githubusercontent.com/aspnet/Benchmarks/main/scenarios/steadystate.profile.yml --no-metadata --no-measurements --command-line-property --table ContainerBenchmarks --sql SQL_CONNECTION_STRING --cert-tenant-id SQL_SERVER_TENANTID --cert-client-id SQL_SERVER_CLIENTID --cert-path SQL_SERVER_CERT_PATH --cert-sni --chart" ]
+          }
