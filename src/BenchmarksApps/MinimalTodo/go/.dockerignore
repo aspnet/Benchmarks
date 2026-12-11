@@ -1,3 +1,4 @@
-bin/
-validation/
+.git
+Dockerfile
+.dockerignore
 README.md

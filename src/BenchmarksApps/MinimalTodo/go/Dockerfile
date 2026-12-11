@@ -1,16 +1,15 @@
-FROM golang:1.27-bookworm AS build
-ENV GOTOOLCHAIN=local \
-    GOPROXY=off \
-    GOSUMDB=off
+# syntax=docker/dockerfile:1
+FROM golang:1.27.1 AS build
 WORKDIR /src
-COPY go.mod main.go server.go ./
-RUN CGO_ENABLED=0 go build -trimpath -o /out/todo .
+COPY go.mod ./
+RUN go mod download
+COPY . .
+RUN CGO_ENABLED=0 GOOS=linux go build -trimpath -ldflags="-s -w" -o /out/minimaltodo .
 
-FROM ubuntu:26.04
-RUN groupadd --gid 65532 nonroot && useradd --uid 65532 --gid 65532 --no-create-home --shell /usr/sbin/nologin nonroot
-COPY --from=build --chown=65532:65532 /out/todo /todo
-USER 65532:65532
+FROM alpine:latest
+RUN adduser -D -H -u 10001 app
+COPY --from=build /out/minimaltodo /usr/local/bin/minimaltodo
+USER 10001
 ENV PORT=8080
 EXPOSE 8080
-STOPSIGNAL SIGTERM
-ENTRYPOINT ["/todo"]
+ENTRYPOINT ["/usr/local/bin/minimaltodo"]
