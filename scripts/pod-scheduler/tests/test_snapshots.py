@@ -49,7 +49,7 @@ class TestSnapshots(unittest.TestCase):
                     current_roles = [
                         (role, framework, channel_selector.findall(line))
                         for line in f
-                        if not (template == "proxies" and "--property proxy=yarp-net80" in line)
+                        if not (template == "proxies" and "--property proxy=yarp-net11 " in line)
                         for role, framework in framework_selector.findall(line)
                     ]
                 self.assertTrue(current_roles, "current cohort has no managed roles")
@@ -100,11 +100,15 @@ class TestSnapshots(unittest.TestCase):
                     if not name.endswith((".yml", ".yaml")):
                         continue
                     with open(os.path.join(root, name), encoding="utf-8") as f:
-                        if selector.search(f.read()):
-                            self.assertTrue(
-                                root == _BUILD and name in allowed,
-                                f"{os.path.join(root, name)} has an unmigrated net11 selector",
-                            )
+                        lines = f.readlines()
+                    if root == _BUILD and name == "proxies-scenarios.yml":
+                        # The YARP-net11 entry is an intentional periodic .NET 11 baseline.
+                        lines = [l for l in lines if "--property proxy=yarp-net11 " not in l]
+                    if selector.search("".join(lines)):
+                        self.assertTrue(
+                            root == _BUILD and name in allowed,
+                            f"{os.path.join(root, name)} has an unmigrated net11 selector",
+                        )
 
     def test_each_config_produces_committed_yaml(self):
         for config_name, base_name, expected_files in CASES:
