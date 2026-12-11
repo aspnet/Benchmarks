@@ -70,23 +70,27 @@ class TestSnapshots(unittest.TestCase):
                           encoding="utf-8") as f:
                     text = f.read()
                 matrices = re.findall(
-                    r"^- name: (?:baselines|orchardBaselines)\s*\n"
+                    r"^- name: (baselines|orchardBaselines)\s*\n"
                     r"(.*?)(?=^- name:|^steps:|\Z)",
                     text, re.MULTILINE | re.DOTALL,
                 )
                 self.assertEqual(len(matrices), 2 if template == "baselines" else 1)
-                for matrix in matrices:
+                for name, matrix in matrices:
                     versions = re.findall(
                         r'  - displayName: "(\d+\.\d+)"\s*\n'
                         r"\s+arguments: --application.framework (net\d+\.\d+)"
                         r" --property framework=(net\d+\.\d+)",
                         matrix,
                     )
-                    self.assertEqual(versions, [
+                    expected = [
                         ("10.0", "net10.0", "net10.0"),
                         ("11.0", "net11.0", "net11.0"),
                         ("12.0", "net12.0", "net12.0"),
-                    ])
+                    ]
+                    # Orchard Core main targets net11.0+, so it has no 10.0 baseline (#2234).
+                    if name == "orchardBaselines":
+                        expected = expected[1:]
+                    self.assertEqual(versions, expected, f"{template}: {name}")
 
     def test_net11_workload_selectors_are_limited_to_baselines(self):
         allowed = {
