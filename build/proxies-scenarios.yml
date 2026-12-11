@@ -87,7 +87,7 @@ parameters:
     # no headers, no body, responses up to 102400
     - displayName: "0 B - 100 B - No Headers"
       arguments: --variable path=/?s=100 --property payload=100 --property body=0 --property headers=none
-    # Disabled Dec 2026: trimmed the proxy matrix to 4 payloads; see PR_URL
+    # Disabled Dec 2026: trimmed the proxy matrix to 4 payloads; see https://github.com/aspnet/Benchmarks/pull/2241
     # - displayName: "0 B - 1 KB - No Headers"
     #   arguments: --variable path=/?s=1024 --property payload=1024 --property body=0 --property headers=none
     - displayName: "0 B - 10 KB - No Headers"
@@ -96,12 +96,12 @@ parameters:
       arguments: --variable path=/?s=102400 --property payload=102400 --property body=0 --property headers=none
 
     # plaintext headers, no body, 100 B response
-    # Disabled Dec 2026: trimmed the proxy matrix to 4 payloads; see PR_URL
+    # Disabled Dec 2026: trimmed the proxy matrix to 4 payloads; see https://github.com/aspnet/Benchmarks/pull/2241
     # - displayName: "0 B - 100 B - Plaintext Headers"
     #   arguments: --variable path=/?s=100 --property payload=100 --property body=0 --variable presetHeaders=plaintext --property headers=plaintext
 
     # no headers, different body sizes, 100 B response
-    # Disabled Dec 2026: trimmed the proxy matrix to 4 payloads; see PR_URL
+    # Disabled Dec 2026: trimmed the proxy matrix to 4 payloads; see https://github.com/aspnet/Benchmarks/pull/2241
     # - displayName: "100 B - 100 B - No Headers"
     #   arguments: --variable path=/?s=100 --variable bodyFile=https://raw.githubusercontent.com/aspnet/Benchmarks/main/scenarios/assets/100B.txt --variable verb=POST --property payload=100 --property body=100 --property headers=none
     # - displayName: "1 KB - 100 B - No Headers"
@@ -117,14 +117,14 @@ parameters:
     - displayName: http - http
       arguments: --variable serverScheme=http --property serverProtocol=http --property downstreamProtocol=http
       requiresHttp: true
-    # Disabled Dec 2026: trimmed the proxy matrix to 3 HTTP protocols plus gRPC; see PR_URL
+    # Disabled Dec 2026: trimmed the proxy matrix to 3 HTTP protocols plus gRPC; see https://github.com/aspnet/Benchmarks/pull/2241
     # - displayName: https - http
     #   arguments: --variable serverScheme=https --variable serverScheme=https --property serverProtocol=https --property downstreamProtocol=http
     #   requiresServerHttps: true
     - displayName: https - https
       arguments: --variable serverScheme=https --variable serverScheme=https --variable downstreamScheme=https --property serverProtocol=https --property downstreamProtocol=https
       requiresServerHttps: true
-    # Disabled Dec 2026: trimmed the proxy matrix to 3 HTTP protocols plus gRPC; see PR_URL
+    # Disabled Dec 2026: trimmed the proxy matrix to 3 HTTP protocols plus gRPC; see https://github.com/aspnet/Benchmarks/pull/2241
     # - displayName: http - h2
     #   arguments: --variable serverScheme=http --variable downstreamScheme=https --variable downstreamProtocol=http2 --property serverProtocol=http --property downstreamProtocol=h2
     #   requiresDownstreamHttp2: true
