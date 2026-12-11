@@ -88,7 +88,7 @@ manual Minimal Todo project job uses the Crank framework override to target
 
 Other fixed Docker/container versions and Medium are unchanged. The
 `yarp-net80` comparison was later disabled because .NET 8 is out of support
-(see https://github.com/aspnet/Benchmarks/pull/PRNUM). This migration does not change benchmark placement, scheduling,
+(see https://github.com/aspnet/Benchmarks/pull/2238). This migration does not change benchmark placement, scheduling,
 or deploy agents.
 
 ## PR benchmarks

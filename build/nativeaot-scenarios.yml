@@ -28,7 +28,7 @@ parameters:
     arguments: --scenario basicminimalapivanilla $(goldilocksJobs) --property scenario=Stage1ServerGC --property publish=coreclr --application.environmentVariables DOTNET_gcServer=1 --application.environmentVariables DOTNET_GCDynamicAdaptationMode=0
     condition: 'true'
 
-  # Disabled Dec 2026: only adds DOTNET_TieredPGO=1 (the default since .NET 8), so this duplicates the matching (CoreCLR) scenario; see https://github.com/aspnet/Benchmarks/pull/PRNUM
+  # Disabled Dec 2026: only adds DOTNET_TieredPGO=1 (the default since .NET 8), so this duplicates the matching (CoreCLR) scenario; see https://github.com/aspnet/Benchmarks/pull/2238
   # - displayName: Goldilocks Stage 1 (CoreCLR - PGO)
   #   arguments: --scenario basicminimalapivanilla $(goldilocksJobs) --property scenario=Stage1Pgo --property publish=coreclr --application.environmentVariables DOTNET_GCDynamicAdaptationMode=1 --application.environmentVariables DOTNET_TieredPGO=1
   #   condition: Math.round(Date.now() / 43200000) % 6 == 1 # once every 6 half-days (43200000 ms per half-day)
@@ -65,7 +65,7 @@ parameters:
     arguments: --scenario todosapivanilla $(goldilocksJobs) --property scenario=Stage2ServerGC --property publish=coreclr --application.environmentVariables DOTNET_gcServer=1 --application.environmentVariables DOTNET_GCDynamicAdaptationMode=0
     condition: 'true'
 
-  # Disabled Dec 2026: only adds DOTNET_TieredPGO=1 (the default since .NET 8), so this duplicates the matching (CoreCLR) scenario; see https://github.com/aspnet/Benchmarks/pull/PRNUM
+  # Disabled Dec 2026: only adds DOTNET_TieredPGO=1 (the default since .NET 8), so this duplicates the matching (CoreCLR) scenario; see https://github.com/aspnet/Benchmarks/pull/2238
   # - displayName: Goldilocks Stage 2 (CoreCLR - PGO)
   #   arguments: --scenario todosapivanilla $(goldilocksJobs) --property scenario=Stage2Pgo --property publish=coreclr --application.environmentVariables DOTNET_GCDynamicAdaptationMode=1 --application.environmentVariables DOTNET_TieredPGO=1
   #   condition: Math.round(Date.now() / 43200000) % 6 == 1 # once every 6 half-days (43200000 ms per half-day)
@@ -102,7 +102,7 @@ parameters:
     arguments: --scenario basicgrpcvanilla $(goldilocksJobs) --property scenario=Stage1GrpcServerGC --property publish=coreclr --application.environmentVariables DOTNET_gcServer=1 --application.environmentVariables DOTNET_GCDynamicAdaptationMode=0
     condition: 'true'
 
-  # Disabled Dec 2026: only adds DOTNET_TieredPGO=1 (the default since .NET 8), so this duplicates the matching (CoreCLR) scenario; see https://github.com/aspnet/Benchmarks/pull/PRNUM
+  # Disabled Dec 2026: only adds DOTNET_TieredPGO=1 (the default since .NET 8), so this duplicates the matching (CoreCLR) scenario; see https://github.com/aspnet/Benchmarks/pull/2238
   # - displayName: Goldilocks gRPC Stage 1 (CoreCLR - PGO)
   #   arguments: --scenario basicgrpcvanilla $(goldilocksJobs) --property scenario=Stage1GrpcPgo --property publish=coreclr --application.environmentVariables DOTNET_GCDynamicAdaptationMode=1 --application.environmentVariables DOTNET_TieredPGO=1
   #   condition: Math.round(Date.now() / 43200000) % 6 == 1 # once every 6 half-days (43200000 ms per half-day)
@@ -135,7 +135,7 @@ parameters:
     arguments: --scenario basicgrpcgo $(goldilocksJobs) --property scenario=Stage1GrpcGo --property publish=default
     condition: true
 
-  # Disabled Dec 2026: duplicates Gin Json in frameworks-database-scenarios.yml; see https://github.com/aspnet/Benchmarks/pull/PRNUM
+  # Disabled Dec 2026: duplicates Gin Json in frameworks-database-scenarios.yml; see https://github.com/aspnet/Benchmarks/pull/2238
   # - displayName: Gin Json
   #   arguments: --scenario json_gin --config https://raw.githubusercontent.com/aspnet/Benchmarks/main/scenarios/te.benchmarks.yml --load.variables.connections 512 --property scenario=JsonGin --property publish=default --application.options.requiredOperatingSystem Linux
   #   condition: Math.round(Date.now() / 43200000) % 6 == 2 # once every 6 half-days (43200000 ms per half-day)

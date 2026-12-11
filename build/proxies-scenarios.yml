@@ -34,7 +34,7 @@ parameters:
     arguments: $(proxyGRPCJobs) --property proxy=yarp --application.framework net12.0 --load.framework net12.0
     supportsGRPC: true
     condition: 'true'
-  # Disabled Dec 2026: .NET 8 is out of support and this has not succeeded in 28 days; see https://github.com/aspnet/Benchmarks/pull/PRNUM
+  # Disabled Dec 2026: .NET 8 is out of support and this has not succeeded in 28 days; see https://github.com/aspnet/Benchmarks/pull/2238
   # - displayName: YARP-net80
   #   scenario: proxy-yarp
   #   arguments: $(proxyJobs) --property proxy=yarp-net80 --application.framework net8.0 --application.noGlobalJson true

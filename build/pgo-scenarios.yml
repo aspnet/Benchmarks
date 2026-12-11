@@ -59,7 +59,7 @@ parameters:
     arguments: --property pgo=default
   - displayName: No PGO
     arguments: --property pgo=disabled --application.environmentVariables COMPlus_JitDisablePGO=1
-  # Disabled Dec 2026: DOTNET_TieredPGO=1 is the default since .NET 8, so this duplicates the Default mode; see https://github.com/aspnet/Benchmarks/pull/PRNUM
+  # Disabled Dec 2026: DOTNET_TieredPGO=1 is the default since .NET 8, so this duplicates the Default mode; see https://github.com/aspnet/Benchmarks/pull/2238
   # - displayName: Dynamic PGO
   #   arguments: --property pgo=dynamic --application.environmentVariables DOTNET_TieredPGO=1 
   - displayName: Full PGO
