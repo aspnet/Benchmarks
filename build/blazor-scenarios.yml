@@ -58,20 +58,21 @@ steps:
           "args": [ "${{ parameters.arguments }} --session $(session) ${{ s.arguments }} --application.buildTimeout 00:20:00 --application.framework net12.0 --command-line-property --table BlazorWasm --sql SQL_CONNECTION_STRING --cert-tenant-id SQL_SERVER_TENANTID --cert-client-id SQL_SERVER_CLIENTID --cert-path SQL_SERVER_CERT_PATH --cert-sni --chart" ]
         }
 
-- ${{ each s in parameters.lighthouseScenarios }}:
-  - task: PublishToAzureServiceBus@2
-    condition: succeededOrFailed()
-    displayName: ${{ s.displayName }}
-    timeoutInMinutes: 10
-    inputs:
-      connectedServiceName: ${{ parameters.connection }}
-      serviceBusQueueName: ${{ parameters.serviceBusQueueName }}
-      serviceBusNamespace: ${{ parameters.serviceBusNamespace }}
-      waitForCompletion: true
-      useDataContractSerializer: "false"
-      messageBody: |
-        {
-          "name": "crank",
-          "condition": "(${{ parameters.condition }})",
-          "args": [ "${{ parameters.arguments }} --session $(session) ${{ s.arguments }} --application.framework net12.0 --command-line-property --table Lighthouse --sql SQL_CONNECTION_STRING --cert-tenant-id SQL_SERVER_TENANTID --cert-client-id SQL_SERVER_CLIENTID --cert-path SQL_SERVER_CERT_PATH --cert-sni --chart" ]
-        }
+# Disabled Dec 2026: the Blazor Web Lighthouse scenarios have not succeeded in 28 days; see https://github.com/aspnet/Benchmarks/pull/2238
+# - ${{ each s in parameters.lighthouseScenarios }}:
+#   - task: PublishToAzureServiceBus@2
+#     condition: succeededOrFailed()
+#     displayName: ${{ s.displayName }}
+#     timeoutInMinutes: 10
+#     inputs:
+#       connectedServiceName: ${{ parameters.connection }}
+#       serviceBusQueueName: ${{ parameters.serviceBusQueueName }}
+#       serviceBusNamespace: ${{ parameters.serviceBusNamespace }}
+#       waitForCompletion: true
+#       useDataContractSerializer: "false"
+#       messageBody: |
+#         {
+#           "name": "crank",
+#           "condition": "(${{ parameters.condition }})",
+#           "args": [ "${{ parameters.arguments }} --session $(session) ${{ s.arguments }} --application.framework net12.0 --command-line-property --table Lighthouse --sql SQL_CONNECTION_STRING --cert-tenant-id SQL_SERVER_TENANTID --cert-client-id SQL_SERVER_CLIENTID --cert-path SQL_SERVER_CERT_PATH --cert-sni --chart" ]
+#         }
