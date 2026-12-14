@@ -63,30 +63,36 @@ class TestSnapshots(unittest.TestCase):
                         f"{template}: {role} must omit the channel and use the agent default",
                     )
 
-    def test_baseline_matrices_include_net10_net11_and_net12_once(self):
-        for template in ("baselines", "baselines-database"):
+    def test_baseline_matrices_list_each_framework_once(self):
+        net10_to_12 = [
+            ("10.0", "net10.0", "net10.0"),
+            ("11.0", "net11.0", "net11.0"),
+            ("12.0", "net12.0", "net12.0"),
+        ]
+        # The Orchard SQLite .NET 10 baseline was retired (#2234).
+        expected = {
+            "baselines": {"baselines": net10_to_12, "orchardBaselines": net10_to_12[1:]},
+            "baselines-database": {"baselines": net10_to_12},
+        }
+        for template, matrices_expected in expected.items():
             with self.subTest(template=template):
                 with open(os.path.join(_BUILD, f"{template}-scenarios.yml"),
                           encoding="utf-8") as f:
                     text = f.read()
-                matrices = re.findall(
-                    r"^- name: (?:baselines|orchardBaselines)\s*\n"
+                matrices = dict(re.findall(
+                    r"^- name: (baselines|orchardBaselines)\s*\n"
                     r"(.*?)(?=^- name:|^steps:|\Z)",
                     text, re.MULTILINE | re.DOTALL,
-                )
-                self.assertEqual(len(matrices), 2 if template == "baselines" else 1)
-                for matrix in matrices:
+                ))
+                self.assertEqual(sorted(matrices), sorted(matrices_expected))
+                for name, matrix in matrices.items():
                     versions = re.findall(
                         r'  - displayName: "(\d+\.\d+)"\s*\n'
                         r"\s+arguments: --application.framework (net\d+\.\d+)"
                         r" --property framework=(net\d+\.\d+)",
                         matrix,
                     )
-                    self.assertEqual(versions, [
-                        ("10.0", "net10.0", "net10.0"),
-                        ("11.0", "net11.0", "net11.0"),
-                        ("12.0", "net12.0", "net12.0"),
-                    ])
+                    self.assertEqual(versions, matrices_expected[name], f"{template}: {name}")
 
     def test_net11_workload_selectors_are_limited_to_baselines(self):
         allowed = {
