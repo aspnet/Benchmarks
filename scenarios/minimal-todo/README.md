@@ -16,14 +16,15 @@ with its own `Dockerfile` and README covering its local build/run lifecycle.
 Production code only; no test projects, fixtures, or validation evidence are
 shipped here (see "Results" below for where that history lives).
 
-Base images are floating (no pinned digests), multi-arch, and share one final
-runtime OS across all three languages:
+Base images are floating (no pinned digests) and multi-arch. Each language
+uses its own final runtime image; the Go and Rust apps run as non-root UID
+10001:
 
 | Language | Build image | Final image |
 | --- | --- | --- |
 | C# (.NET 11, ASP.NET Core Minimal APIs) | `mcr.microsoft.com/dotnet/nightly/sdk:11.0` | `mcr.microsoft.com/dotnet/nightly/aspnet:11.0` (Ubuntu 26.04) |
-| Go (`net/http`) | `golang:1.27-bookworm` | `ubuntu:26.04` |
-| Rust (Axum/Tokio) | `rust:1.96-bookworm` | `ubuntu:26.04` |
+| Go (`net/http`) | `golang:1.27.1` | `alpine:latest` |
+| Rust (Axum/Tokio) | `rust:1.99-slim-trixie` | `debian:trixie-slim` |
 
 .NET 12 images are not yet published; C# intentionally floats on the .NET 11
 nightly channel until a stable .NET 12 tag exists. Floating tags mean the
