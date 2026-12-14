@@ -34,15 +34,14 @@ parameters:
     arguments: $(proxyGRPCJobs) --property proxy=yarp --application.framework net12.0 --load.framework net12.0
     supportsGRPC: true
     condition: 'true'
-  # Disabled Dec 2026: .NET 8 is out of support and this has not succeeded in 28 days; see https://github.com/aspnet/Benchmarks/pull/2238
-  # - displayName: YARP-net80
-  #   scenario: proxy-yarp
-  #   arguments: $(proxyJobs) --property proxy=yarp-net80 --application.framework net8.0 --application.noGlobalJson true
-  #   supportsHttp: true
-  #   supportsServerHttps: true
-  #   supportsServerHttp2: true
-  #   supportsDownstreamHttp2: true
-  #   condition: Math.round(Date.now() / 43200000) % 4 == 0 # once every 4 half-days
+  - displayName: YARP-net11
+    scenario: proxy-yarp
+    arguments: $(proxyJobs) --property proxy=yarp-net11 --application.framework net11.0 --application.noGlobalJson true
+    supportsHttp: true
+    supportsServerHttps: true
+    supportsServerHttp2: true
+    supportsDownstreamHttp2: true
+    condition: Math.round(Date.now() / 43200000) % 4 == 0 # once every 4 half-days
   - displayName: HttpClient
     scenario: proxy-httpclient
     arguments: $(proxyJobs) --property proxy=httpclient --application.framework net12.0
@@ -88,24 +87,27 @@ parameters:
     # no headers, no body, responses up to 102400
     - displayName: "0 B - 100 B - No Headers"
       arguments: --variable path=/?s=100 --property payload=100 --property body=0 --property headers=none
-    - displayName: "0 B - 1 KB - No Headers"
-      arguments: --variable path=/?s=1024 --property payload=1024 --property body=0 --property headers=none
+    # Disabled Dec 2026: trimmed the proxy matrix to 4 payloads; see https://github.com/aspnet/Benchmarks/pull/2241
+    # - displayName: "0 B - 1 KB - No Headers"
+    #   arguments: --variable path=/?s=1024 --property payload=1024 --property body=0 --property headers=none
     - displayName: "0 B - 10 KB - No Headers"
       arguments: --variable path=/?s=10240 --property payload=10240 --property body=0 --property headers=none
     - displayName: "0 B - 100 KB - No Headers"
       arguments: --variable path=/?s=102400 --property payload=102400 --property body=0 --property headers=none
 
     # plaintext headers, no body, 100 B response
-    - displayName: "0 B - 100 B - Plaintext Headers"
-      arguments: --variable path=/?s=100 --property payload=100 --property body=0 --variable presetHeaders=plaintext --property headers=plaintext
+    # Disabled Dec 2026: trimmed the proxy matrix to 4 payloads; see https://github.com/aspnet/Benchmarks/pull/2241
+    # - displayName: "0 B - 100 B - Plaintext Headers"
+    #   arguments: --variable path=/?s=100 --property payload=100 --property body=0 --variable presetHeaders=plaintext --property headers=plaintext
 
     # no headers, different body sizes, 100 B response
-    - displayName: "100 B - 100 B - No Headers"
-      arguments: --variable path=/?s=100 --variable bodyFile=https://raw.githubusercontent.com/aspnet/Benchmarks/main/scenarios/assets/100B.txt --variable verb=POST --property payload=100 --property body=100 --property headers=none
-    - displayName: "1 KB - 100 B - No Headers"
-      arguments: --variable path=/?s=100 --variable bodyFile=https://raw.githubusercontent.com/aspnet/Benchmarks/main/scenarios/assets/1KB.txt --variable verb=POST --property payload=100 --property body=1024 --property headers=none
-    - displayName: "10 KB - 100 B - No Headers"
-      arguments: --variable path=/?s=100 --variable bodyFile=https://raw.githubusercontent.com/aspnet/Benchmarks/main/scenarios/assets/10KB.txt --variable verb=POST --property payload=100 --property body=10240 --property headers=none
+    # Disabled Dec 2026: trimmed the proxy matrix to 4 payloads; see https://github.com/aspnet/Benchmarks/pull/2241
+    # - displayName: "100 B - 100 B - No Headers"
+    #   arguments: --variable path=/?s=100 --variable bodyFile=https://raw.githubusercontent.com/aspnet/Benchmarks/main/scenarios/assets/100B.txt --variable verb=POST --property payload=100 --property body=100 --property headers=none
+    # - displayName: "1 KB - 100 B - No Headers"
+    #   arguments: --variable path=/?s=100 --variable bodyFile=https://raw.githubusercontent.com/aspnet/Benchmarks/main/scenarios/assets/1KB.txt --variable verb=POST --property payload=100 --property body=1024 --property headers=none
+    # - displayName: "10 KB - 100 B - No Headers"
+    #   arguments: --variable path=/?s=100 --variable bodyFile=https://raw.githubusercontent.com/aspnet/Benchmarks/main/scenarios/assets/10KB.txt --variable verb=POST --property payload=100 --property body=10240 --property headers=none
     - displayName: "100 KB - 100 B - No Headers"
       arguments: --variable path=/?s=100 --variable bodyFile=https://raw.githubusercontent.com/aspnet/Benchmarks/main/scenarios/assets/100KB.txt --variable verb=POST --property payload=100 --property body=102400 --property headers=none
 
@@ -115,18 +117,20 @@ parameters:
     - displayName: http - http
       arguments: --variable serverScheme=http --property serverProtocol=http --property downstreamProtocol=http
       requiresHttp: true
-    - displayName: https - http
-      arguments: --variable serverScheme=https --variable serverScheme=https --property serverProtocol=https --property downstreamProtocol=http
-      requiresServerHttps: true
+    # Disabled Dec 2026: trimmed the proxy matrix to 3 HTTP protocols plus gRPC; see https://github.com/aspnet/Benchmarks/pull/2241
+    # - displayName: https - http
+    #   arguments: --variable serverScheme=https --variable serverScheme=https --property serverProtocol=https --property downstreamProtocol=http
+    #   requiresServerHttps: true
     - displayName: https - https
       arguments: --variable serverScheme=https --variable serverScheme=https --variable downstreamScheme=https --property serverProtocol=https --property downstreamProtocol=https
       requiresServerHttps: true
-    - displayName: http - h2
-      arguments: --variable serverScheme=http --variable downstreamScheme=https --variable downstreamProtocol=http2 --property serverProtocol=http --property downstreamProtocol=h2
-      requiresDownstreamHttp2: true
-    - displayName: h2 - http
-      arguments: --variable serverScheme=https --variable serverProtocol=http2 --property serverProtocol=h2 --property downstreamProtocol=http
-      scenarioSuffix: -h2load
+    # Disabled Dec 2026: trimmed the proxy matrix to 3 HTTP protocols plus gRPC; see https://github.com/aspnet/Benchmarks/pull/2241
+    # - displayName: http - h2
+    #   arguments: --variable serverScheme=http --variable downstreamScheme=https --variable downstreamProtocol=http2 --property serverProtocol=http --property downstreamProtocol=h2
+    #   requiresDownstreamHttp2: true
+    # - displayName: h2 - http
+    #   arguments: --variable serverScheme=https --variable serverProtocol=http2 --property serverProtocol=h2 --property downstreamProtocol=http
+    #   scenarioSuffix: -h2load
     - displayName: h2 - h2
       arguments: --variable serverScheme=https --variable serverProtocol=http2 --variable downstreamScheme=https --variable downstreamProtocol=http2 --property serverProtocol=h2 --property downstreamProtocol=h2
       requiresServerHttp2: true
