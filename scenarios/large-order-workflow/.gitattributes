@@ -1,0 +1,3 @@
+# Preserve the measured load and payment-stub bytes across checkouts.
+load/** -text
+payment-stub/** -text

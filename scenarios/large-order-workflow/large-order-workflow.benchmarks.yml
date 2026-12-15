@@ -1,0 +1,120 @@
+# Large Order Workflow v1: three-role Crank scenario (see README.md).
+#   db          payment stub   (scenarios/large-order-workflow/payment-stub)
+#   application order service  (src/BenchmarksApps/OrderWorkflow/<language>)
+#   load        k6 journeys    (scenarios/large-order-workflow/load)
+# The machine profiles in build/azure.profile.yml and build/ci.profile.yml
+# place the db, application and load jobs and set serverAddress. The load job
+# also needs the db machine's address: pass --variable databaseServer=<db IP>.
+# Append the unchanged ../steadystate.profile.yml once as the FINAL --config.
+variables:
+  serverAddress: ""
+  databaseServer: ""
+  appPort: 8080
+  stubPort: 9090
+  stubDelayMs: 5
+  rate: 175 # J1 journey arrivals/s; the measured month-1 point
+  warmup: 30
+  duration: 60
+  seed: 1
+  zipfS: "1.0"
+  label: ""
+
+jobs:
+  order-payment-stub:
+    sources:
+      app:
+        localFolder: null
+        repository: https://github.com/aspnet/Benchmarks.git
+        branchOrCommit: main
+        destinationFolder: app
+        cacheOnAgent: false
+    dockerFile: app/scenarios/large-order-workflow/payment-stub/Dockerfile
+    dockerContextDirectory: app/scenarios/large-order-workflow/payment-stub
+    dockerImageName: "order-payment-stub-{{job.RunId}}"
+    readyStateText: Payment stub started.
+    buildTimeout: "00:20:00"
+    environmentVariables:
+      PORT: "{{stubPort}}"
+      DELAY_MS: "{{stubDelayMs}}"
+      STUB_MODE: rule
+    options:
+      requiredOperatingSystem: linux
+
+  order-csharp:
+    sources:
+      app:
+        localFolder: null
+        repository: https://github.com/aspnet/Benchmarks.git
+        branchOrCommit: main
+        destinationFolder: app
+        cacheOnAgent: false
+    dockerFile: app/src/BenchmarksApps/OrderWorkflow/csharp/Dockerfile
+    dockerContextDirectory: app/src/BenchmarksApps/OrderWorkflow/csharp
+    dockerImageName: "order-workflow-csharp-{{job.RunId}}"
+    readyStateText: Application started.
+    buildTimeout: "00:20:00"
+    cpuLimitRatio: 4
+    memoryLimitInBytes: 6442450944 # 6 GiB
+    environmentVariables:
+      PORT: "{{appPort}}"
+      PAYMENT_URL: "http://{{databaseServer}}:{{stubPort}}"
+    options:
+      requiredOperatingSystem: linux
+
+  order-go:
+    sources:
+      app:
+        localFolder: null
+        repository: https://github.com/aspnet/Benchmarks.git
+        branchOrCommit: main
+        destinationFolder: app
+        cacheOnAgent: false
+    dockerFile: app/src/BenchmarksApps/OrderWorkflow/go/Dockerfile
+    dockerContextDirectory: app/src/BenchmarksApps/OrderWorkflow/go
+    dockerImageName: "order-workflow-go-{{job.RunId}}"
+    readyStateText: Application started.
+    buildTimeout: "00:20:00"
+    cpuLimitRatio: 4
+    memoryLimitInBytes: 6442450944 # 6 GiB
+    environmentVariables:
+      PORT: "{{appPort}}"
+      PAYMENT_URL: "http://{{databaseServer}}:{{stubPort}}"
+    options:
+      requiredOperatingSystem: linux
+
+  order-k6:
+    sources:
+      app:
+        localFolder: null
+        repository: https://github.com/aspnet/Benchmarks.git
+        branchOrCommit: main
+        destinationFolder: app
+        cacheOnAgent: false
+    dockerFile: app/scenarios/large-order-workflow/load/Dockerfile
+    dockerContextDirectory: app/scenarios/large-order-workflow/load
+    dockerImageName: "order-k6-{{job.RunId}}"
+    readyStateText: RUN_START
+    waitForExit: true
+    timeout: 600
+    environmentVariables:
+      TARGET_URL: "http://{{serverAddress}}:{{appPort}}"
+      STUB_URL: "http://{{databaseServer}}:{{stubPort}}"
+      J1_RATE: "{{rate}}"
+      WARMUP_S: "{{warmup}}"
+      MEASURE_S: "{{duration}}"
+      RUN_SEED: "{{seed}}"
+      ZIPF_S: "{{zipfS}}"
+      RUN_LABEL: "{{label}}"
+    options:
+      requiredOperatingSystem: linux
+      displayOutput: true
+
+scenarios:
+  csharp:
+    db: {job: order-payment-stub}
+    application: {job: order-csharp}
+    load: {job: order-k6}
+  go:
+    db: {job: order-payment-stub}
+    application: {job: order-go}
+    load: {job: order-k6}
