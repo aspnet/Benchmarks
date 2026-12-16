@@ -1,80 +1,78 @@
-# Minimal Todo API
+# Minimal Todo API (C# / ASP.NET Core Minimal APIs)
 
-A standalone C# / ASP.NET Core Minimal API with five immutable in-memory
-records. There are no package dependencies, external services, file reads,
-database, or credentials.
+A read-only HTTP API that serves a fixed, in-memory list of five Todos.
 
-## Build
+| Request | Result |
+|---|---|
+| `GET /todos` | `200`, all five Todos as compact JSON, ordered by `id` |
+| `GET /todos/{id}` | `200` with the Todo for IDs `1`–`5`; otherwise `404` with an empty body (including malformed IDs such as `abc`, `0`, `01`, `-1`) |
+| `GET /healthz` | `200`, `text/plain` body `ready` |
+| `POST`/`PUT`/`PATCH`/`DELETE` on `/todos` or `/todos/1`–`/todos/5` | `405` with an empty body and `Allow: GET` |
+| Anything else | `404` with an empty body |
 
-Install .NET SDK **11.0** (development/nightly channel), floating to whatever
-patch build is currently published; no `global.json` SDK pin and no runtime
-version pin in `Directory.Build.props`. The application has no package
-dependencies, but still has its own `src/TodoApi/packages.lock.json` (used
-for the Dockerfile's `--locked-mode` restore); with zero dependencies, its
-recorded `net11.0` dependency set is empty.
+The Todos are an `ImmutableArray<Todo>` of C# records created once at startup and serialized by
+`System.Text.Json` (via `TypedResults.Ok`) on every request. There is no compression, output/response caching,
+HTTPS redirection or per-request access logging.
 
-From this directory (PowerShell; on Linux use `/` instead of `\`):
+## Layout
 
-```powershell
-dotnet restore TodoApi.slnx --locked-mode
-dotnet build TodoApi.slnx --configuration Release --no-restore
+- `src/MinimalTodo` – the application (`Program.cs`, `Todo.cs`).
+- `Dockerfile` – multi-stage Linux container build.
+
+## Prerequisites
+
+- .NET SDK 11.0.100 or later 11.0 feature band (`global.json`, rolls forward); ASP.NET Core runtime 11.0
+  (the .NET 11 nightly channel). Package versions are central in `Directory.Packages.props` and locked by
+  `packages.lock.json`.
+- Docker (optional) for the container image.
+
+## Build and run
+
+```sh
+dotnet build -c Release src/MinimalTodo
+dotnet run -c Release --project src/MinimalTodo          # listens on 0.0.0.0:8080
+PORT=5000 dotnet run -c Release --project src/MinimalTodo  # custom port
 ```
 
-## Run
+Or publish and run the release output: `dotnet publish src/MinimalTodo -c Release -o out && dotnet out/MinimalTodo.dll`.
 
-```powershell
-$env:PORT = '8080'
-dotnet src\TodoApi\bin\Release\net11.0\TodoApi.dll
-```
+The service prints the line `Application started.` once it is listening.
 
-`PORT` defaults to `8080`; when set it must contain only ASCII decimal digits
-and represent 1 through 65535. Invalid values and bind failures log
-diagnostics and exit nonzero. The service listens on `0.0.0.0` over
-HTTP/1.1, including persistent connections, and prints the exact line
-`Application started.` once the listener and dataset are ready.
+## Configuration
 
-## Contract
+| Variable | Default | Notes |
+|---|---|---|
+| `PORT` | `8080` | Decimal integer `1`–`65535`. Invalid values print an error and exit with code `1`. Bind failures (e.g. port in use) are logged and exit with code `1`. |
 
-- `GET /todos`: the five fixed Todos as a compact JSON array (property order
-  `id`, `title`, `dueBy`, `isComplete`).
-- `GET /todos/1` through `/todos/5`: one Todo.
-- `GET /healthz`: plain UTF-8 `ready`.
-- Invalid/missing IDs and unknown paths: empty `404`.
-- Mutating methods (`POST`/`PUT`/`PATCH`/`DELETE`) on the list or a known
-  item: empty `405`.
-
-There is no compression, output caching, conditional response processing,
-HTTPS redirection, or representation negotiation. HEAD/OPTIONS/trailing-slash
-aliases are left to the framework and are not part of the contract.
-
-## Shutdown and logging
-
-Startup/readiness, shutdown, and unexpected failures are logged; routine
-ASP.NET Core access logs are disabled. Unexpected request errors return 500.
-Use Ctrl+C locally or SIGTERM on Linux: accepted requests are drained where
-practical and new work stops, with an **8-second graceful shutdown timeout**
-(inside the standard 10-second exit target). Do not use forced termination
-for a normal stop.
-
-The all-interface listener is not a public deployment: use a trusted local
-machine/firewall. No deployment or cloud resources are configured.
+The service always binds `0.0.0.0`. Non-default settings: `Microsoft.AspNetCore` logging is raised to `Warning`
+(disables per-request logs while keeping errors); host shutdown timeout is 5 seconds (default 30) so termination
+completes within the 10-second target.
 
 ## Container
 
-```powershell
-docker build --pull --tag minimal-todo:v1 .
-docker run --detach --name minimal-todo-v1 --publish 127.0.0.1:8080:8080 --stop-timeout 10 minimal-todo:v1
-curl.exe --fail --http1.1 http://127.0.0.1:8080/healthz
-curl.exe --fail --http1.1 http://127.0.0.1:8080/todos
-docker stop --time 10 minimal-todo-v1
-docker rm minimal-todo-v1
+```sh
+docker build -t minimal-todo .
+docker run --rm -p 8080:8080 minimal-todo
+curl http://localhost:8080/todos
 ```
 
-The Dockerfile uses the floating multi-architecture Microsoft nightly
-SDK/ASP.NET Core images (`mcr.microsoft.com/dotnet/nightly/{sdk,aspnet}:11.0`),
-a multi-stage Release publish, the built-in non-root `$APP_UID` user, and an
-exec-form entrypoint for signal delivery. One application process runs per
-container; the SDK is needed at build time only.
+The image runs the published app as the non-root `app` user with an exec-form `ENTRYPOINT`, so `docker stop`
+delivers SIGTERM directly to the .NET process. Both stages use the .NET 11 nightly images
+(`mcr.microsoft.com/dotnet/nightly/{sdk,aspnet}:11.0`) pinned to the multi-arch digests that were measured.
+
+## Shutdown
+
+Ctrl+C or SIGTERM stops accepting new connections, lets in-flight requests finish (up to 5 seconds), logs
+`Application stopped.` and exits with code `0`.
+
+## Limitations
+
+- HTTP/1.1 over plain HTTP only; no TLS. Intended for local use, not public exposure.
+- `HEAD`/`OPTIONS` and trailing-slash variants are not specially handled.
+- `nuget.config` points at nuget.org. Where nuget.org is unreachable, restore with `--source <mirror>`
+  (the lock files pin content hashes either way).
+
+## Tests and validation
 
 Generated candidate source, admission review, and full test/validation
 history for this cohort are owned by the separate

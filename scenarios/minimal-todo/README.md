@@ -16,19 +16,22 @@ with its own `Dockerfile` and README covering its local build/run lifecycle.
 Production code only; no test projects, fixtures, or validation evidence are
 shipped here (see "Results" below for where that history lives).
 
-Base images are floating (no pinned digests) and multi-arch. Each language
-uses its own final runtime image; the Go and Rust apps run as non-root UID
-10001:
+Go and Rust base images are floating (no pinned digests) and multi-arch; the
+C# images are the .NET 11 nightly tags pinned to the multi-arch digests that
+were measured. Each language uses its own final runtime image; the Go and Rust
+apps run as non-root UID 10001, and C# runs as the image's built-in non-root
+`app` user (`$APP_UID`):
 
 | Language | Build image | Final image |
 | --- | --- | --- |
-| C# (.NET 11, ASP.NET Core Minimal APIs) | `mcr.microsoft.com/dotnet/nightly/sdk:11.0` | `mcr.microsoft.com/dotnet/nightly/aspnet:11.0` (Ubuntu 26.04) |
+| C# (.NET 11, ASP.NET Core Minimal APIs) | `mcr.microsoft.com/dotnet/nightly/sdk:11.0@sha256:03f97aef…` (SDK 11.0.101) | `mcr.microsoft.com/dotnet/nightly/aspnet:11.0@sha256:9726b686…` (runtime 11.0.1, Ubuntu 26.04) |
 | Go (`net/http`) | `golang:1.27.1` | `alpine:latest` |
 | Rust (Axum/Tokio) | `rust:1.99-slim-trixie` | `debian:trixie-slim` |
 
-.NET 12 images are not yet published; C# intentionally floats on the .NET 11
-nightly channel until a stable .NET 12 tag exists. Floating tags mean the
-exact compiler/runtime/OS patch level can change between runs; this is a
+.NET 12 images are not yet published; C# stays on the .NET 11 nightly channel
+until a stable .NET 12 tag exists, with its digests refreshed through the
+`dotnet-performance-tools` regeneration flow. Floating tags (Go and Rust) mean
+the exact compiler/runtime/OS patch level can change between runs; this is a
 deliberate simplification over pinning digests, at the cost of exact
 reproducibility between invocations.
 
@@ -92,10 +95,10 @@ for manual runs and for the separate `dotnet-performance-tools` generation
 flow. These three Docker scenarios are the only scheduled implementations,
 and every scheduled case selects one of the size profiles below.
 
-The manual-only `csharp-project` scenario still builds the same
-`src/TodoApi/TodoApi.csproj` directly with Crank (`project:` +
-`framework: net12.0` + `channel: latest`), without Docker. The Crank framework
-override selects .NET 12 independently of the Docker project's .NET 11 default.
+The manual-only `csharp-project` scenario builds the same
+`src/MinimalTodo/MinimalTodo.csproj` directly with Crank (`project:` +
+`framework: net11.0` + `channel: latest`), without Docker, on the same .NET 11
+nightly channel as the Docker image.
 It retains its existing source, resource, port, and manual-smoke load defaults;
 no regular dispatch selects it. Direct and Docker results are different execution
 paths, not interchangeable container results.
