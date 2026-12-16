@@ -23,7 +23,6 @@ jobs:
   order-payment-stub:
     sources:
       app:
-        localFolder: null
         repository: https://github.com/aspnet/Benchmarks.git
         branchOrCommit: main
         destinationFolder: app
@@ -43,7 +42,6 @@ jobs:
   order-csharp:
     sources:
       app:
-        localFolder: null
         repository: https://github.com/aspnet/Benchmarks.git
         branchOrCommit: main
         destinationFolder: app
@@ -64,7 +62,6 @@ jobs:
   order-go:
     sources:
       app:
-        localFolder: null
         repository: https://github.com/aspnet/Benchmarks.git
         branchOrCommit: main
         destinationFolder: app
@@ -85,7 +82,6 @@ jobs:
   order-k6:
     sources:
       app:
-        localFolder: null
         repository: https://github.com/aspnet/Benchmarks.git
         branchOrCommit: main
         destinationFolder: app
