@@ -150,14 +150,14 @@ jobs:
 
 # GROUP 5
 
-- job: SslStream_gold_lin
-  displayName: 5- SslStream gold-lin
+- job: Baselines_gold_lin
+  displayName: 5- Baselines gold-lin
   pool: server
   timeoutInMinutes: 120
   dependsOn: [Baselines_Database_gold_win, Blazor_gold_lin]
   condition: succeededOrFailed()
   steps:
-  - template: sslstream-scenarios.yml
+  - template: baselines-scenarios.yml
     parameters:
       connection: ASPNET Benchmarks Service Bus
       serviceBusQueueName: citrine1
@@ -184,7 +184,7 @@ jobs:
   displayName: 6- Frameworks Database gold-lin
   pool: server
   timeoutInMinutes: 120
-  dependsOn: [SslStream_gold_lin, NativeAOT_gold_win]
+  dependsOn: [Baselines_gold_lin, NativeAOT_gold_win]
   condition: succeededOrFailed()
   steps:
   - template: frameworks-database-scenarios.yml
@@ -194,30 +194,30 @@ jobs:
       serviceBusNamespace: aspnetbenchmarks
       arguments: "$(ciProfile) --profile gold-lin-app --profile gold-load-load --profile gold-db-db "
 
-- job: GC_gold_win
-  displayName: 6- GC gold-win
+- job: EF_Core_gold_win
+  displayName: 6- EF Core gold-win
   pool: server
   timeoutInMinutes: 120
-  dependsOn: [SslStream_gold_lin, NativeAOT_gold_win]
+  dependsOn: [Baselines_gold_lin, NativeAOT_gold_win]
   condition: succeededOrFailed()
   steps:
-  - template: gc-scenarios.yml
+  - template: efcore-scenarios.yml
     parameters:
       connection: ASPNET Benchmarks Service Bus
       serviceBusQueueName: citrine2
       serviceBusNamespace: aspnetbenchmarks
-      arguments: "$(ciProfile) --profile gold-win-app "
+      arguments: "$(ciProfile) --profile gold-win-app --profile gold-load2-load "
 
 # GROUP 7
 
-- job: MVC_gold_lin
-  displayName: 7- MVC gold-lin
+- job: NativeAOT_gold_lin
+  displayName: 7- NativeAOT gold-lin
   pool: server
   timeoutInMinutes: 120
-  dependsOn: [Frameworks_Database_gold_lin, GC_gold_win]
+  dependsOn: [Frameworks_Database_gold_lin, EF_Core_gold_win]
   condition: succeededOrFailed()
   steps:
-  - template: mvc-scenarios.yml
+  - template: nativeaot-scenarios.yml
     parameters:
       connection: ASPNET Benchmarks Service Bus
       serviceBusQueueName: citrine1
@@ -228,7 +228,7 @@ jobs:
   displayName: 7- Single File gold-win
   pool: server
   timeoutInMinutes: 120
-  dependsOn: [Frameworks_Database_gold_lin, GC_gold_win]
+  dependsOn: [Frameworks_Database_gold_lin, EF_Core_gold_win]
   condition: succeededOrFailed()
   steps:
   - template: singlefile-scenarios.yml
@@ -240,55 +240,55 @@ jobs:
 
 # GROUP 8
 
-- job: Trends_gold_lin
-  displayName: 8- Trends gold-lin
+- job: Frameworks_gold_lin
+  displayName: 8- Frameworks gold-lin
   pool: server
   timeoutInMinutes: 120
-  dependsOn: [MVC_gold_lin, Single_File_gold_win]
+  dependsOn: [NativeAOT_gold_lin, Single_File_gold_win]
   condition: succeededOrFailed()
   steps:
-  - template: trend-scenarios.yml
+  - template: frameworks-scenarios.yml
+    parameters:
+      connection: ASPNET Benchmarks Service Bus
+      serviceBusQueueName: citrine1
+      serviceBusNamespace: aspnetbenchmarks
+      arguments: "$(ciProfile) --profile gold-lin-app --profile gold-load-load --profile gold-db-db "
+
+- job: WebSockets_gold_win
+  displayName: 8- WebSockets gold-win
+  pool: server
+  timeoutInMinutes: 120
+  dependsOn: [NativeAOT_gold_lin, Single_File_gold_win]
+  condition: succeededOrFailed()
+  steps:
+  - template: websocket-scenarios.yml
+    parameters:
+      connection: ASPNET Benchmarks Service Bus
+      serviceBusQueueName: citrine2
+      serviceBusNamespace: aspnetbenchmarks
+      arguments: "$(ciProfile) --profile gold-win-app --profile gold-load2-load "
+
+# GROUP 9
+
+- job: Minimal_Todo_gold_lin
+  displayName: 9- Minimal Todo gold-lin
+  pool: server
+  timeoutInMinutes: 150
+  dependsOn: [Frameworks_gold_lin, WebSockets_gold_win]
+  condition: succeededOrFailed()
+  steps:
+  - template: minimal-todo-scenarios.yml
     parameters:
       connection: ASPNET Benchmarks Service Bus
       serviceBusQueueName: citrine1
       serviceBusNamespace: aspnetbenchmarks
       arguments: "$(ciProfile) --profile gold-lin-app --profile gold-load-load "
 
-- job: Trends_Database_gold_win
-  displayName: 8- Trends Database gold-win
-  pool: server
-  timeoutInMinutes: 120
-  dependsOn: [MVC_gold_lin, Single_File_gold_win]
-  condition: succeededOrFailed()
-  steps:
-  - template: trend-database-scenarios.yml
-    parameters:
-      connection: ASPNET Benchmarks Service Bus
-      serviceBusQueueName: citrine2
-      serviceBusNamespace: aspnetbenchmarks
-      arguments: "$(ciProfile) --profile gold-win-app --profile gold-load2-load --profile gold-db-db "
-
-# GROUP 9
-
-- job: GC_gold_lin
-  displayName: 9- GC gold-lin
-  pool: server
-  timeoutInMinutes: 120
-  dependsOn: [Trends_gold_lin, Trends_Database_gold_win]
-  condition: succeededOrFailed()
-  steps:
-  - template: gc-scenarios.yml
-    parameters:
-      connection: ASPNET Benchmarks Service Bus
-      serviceBusQueueName: citrine1
-      serviceBusNamespace: aspnetbenchmarks
-      arguments: "$(ciProfile) --profile gold-lin-app "
-
 - job: Build_gold_win
   displayName: 9- Build gold-win
   pool: server
   timeoutInMinutes: 120
-  dependsOn: [Trends_gold_lin, Trends_Database_gold_win]
+  dependsOn: [Frameworks_gold_lin, WebSockets_gold_win]
   condition: succeededOrFailed()
   steps:
   - template: build-perf-scenarios.yml
@@ -300,30 +300,30 @@ jobs:
 
 # GROUP 10
 
-- job: Trends_Database_gold_lin
-  displayName: 10- Trends Database gold-lin
+- job: Single_File_gold_lin
+  displayName: 10- Single File gold-lin
   pool: server
   timeoutInMinutes: 120
-  dependsOn: [GC_gold_lin, Build_gold_win]
+  dependsOn: [Minimal_Todo_gold_lin, Build_gold_win]
   condition: succeededOrFailed()
   steps:
-  - template: trend-database-scenarios.yml
+  - template: singlefile-scenarios.yml
     parameters:
       connection: ASPNET Benchmarks Service Bus
       serviceBusQueueName: citrine1
       serviceBusNamespace: aspnetbenchmarks
-      arguments: "$(ciProfile) --profile gold-lin-app --profile gold-load-load --profile gold-db-db "
+      arguments: "$(ciProfile) --profile gold-lin-app --profile gold-load-load "
 
 # GROUP 11
 
-- job: Crossgen_gold_lin
-  displayName: 11- Crossgen gold-lin
+- job: WebSockets_gold_lin
+  displayName: 11- WebSockets gold-lin
   pool: server
   timeoutInMinutes: 120
-  dependsOn: [Trends_Database_gold_lin]
+  dependsOn: [Single_File_gold_lin]
   condition: succeededOrFailed()
   steps:
-  - template: crossgen2-scenarios.yml
+  - template: websocket-scenarios.yml
     parameters:
       connection: ASPNET Benchmarks Service Bus
       serviceBusQueueName: citrine1
@@ -336,7 +336,7 @@ jobs:
   displayName: 12- Custom Proxies gold-lin
   pool: server
   timeoutInMinutes: 120
-  dependsOn: [Crossgen_gold_lin]
+  dependsOn: [WebSockets_gold_lin]
   condition: succeededOrFailed()
   steps:
   - template: proxies-custom-scenarios.yml

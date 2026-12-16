@@ -170,13 +170,6 @@
             "estimated_runtime": 10.0
         },
         {
-            "name": "SslStream",
-            "template": "sslstream-scenarios.yml",
-            "type": 2,
-            "pods": ["gold-lin"],
-            "estimated_runtime": 45.0
-        },
-        {
             "name": "Trends",
             "template": "trend-scenarios.yml",
             "type": 2,

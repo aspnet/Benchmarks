@@ -86,8 +86,9 @@ Their image tags, project targets, and result labels stay aligned; the separate
 manual Minimal Todo project job uses the Crank framework override to target
 .NET 12 without those Docker images.
 
-The `yarp-net80` comparison, other fixed Docker/container versions, and Medium
-are unchanged. This migration does not change benchmark placement, scheduling,
+Other fixed Docker/container versions and Medium are unchanged. The
+`yarp-net80` comparison was later disabled because .NET 8 is out of support
+(see https://github.com/aspnet/Benchmarks/pull/2238). This migration does not change benchmark placement, scheduling,
 or deploy agents.
 
 ## PR benchmarks

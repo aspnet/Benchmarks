@@ -56,7 +56,7 @@ internal abstract class TlsBenchmarkServer<TListener, TConnection, TOptions> : B
                     }
                     finally
                     {
-                        stream.Dispose();
+                        await stream.DisposeAsync().ConfigureAwait(false);
                     }
                 }, cancellationToken);
 
@@ -116,7 +116,7 @@ internal abstract class TlsBenchmarkServer<TListener, TConnection, TOptions> : B
             {
                 while (!linkedCt.IsCancellationRequested)
                 {
-                    await stream.WriteAsync(sendBuffer, linkedCt).ConfigureAwait(false);
+                    await stream.WriteAsync(sendBuffer).ConfigureAwait(false);
                 }
             }
             catch (OperationCanceledException)
@@ -131,7 +131,7 @@ internal abstract class TlsBenchmarkServer<TListener, TConnection, TOptions> : B
 
             while (true)
             {
-                var bytesRead = await stream.ReadAsync(recvBuffer, linkedCts.Token).ConfigureAwait(false);
+                var bytesRead = await stream.ReadAsync(recvBuffer).ConfigureAwait(false);
 
                 if (bytesRead > 0 && bufferSize == 0)
                 {

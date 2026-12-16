@@ -27,37 +27,13 @@ same C#04 source for daily runs, and the shared receiver and load harness.
 No other generated attempt, cohort comparison or failure
 record is duplicated here; consult the archive for those.
 
-The published archive is dotnet-performance-tools commit
+The C#04 and Go02 sources come from campaign `medium-stable-v1.1-20261022`.
+Per-file hashes, source lineage and known gaps are recorded in
+`campaigns/archive.json` under
+`skills/generated-scenario-workflow/scenarios/medium-event-pipeline` in
+dotnet-performance-tools commit
 `4d80379c6e38bfa5bb1c1125989e15dce52aeb33` (branch `parkerbibus/medium-apps`,
-draft PR 69377), under
-`skills/generated-scenario-workflow/scenarios/medium-event-pipeline`. Its
-entry points are:
-
-- `campaigns/README.md`: inventory of all 30 attempts in the two separate
-  cohorts. The earliest v1.1 snapshots are versions of the same 15 attempts,
-  not extra generations.
-- `campaigns/archive.json`: per-file hashes, origins and known gaps.
-- `qualification/README.md`: outcomes for every candidate, including
-  failures.
-- `qualification/comparison.md`: the selected C#04/Go02 pair, the basic
-  comparison and the native caveat.
-- `qualification/history-v1.1.md`: historical narrative.
-
-This slice comes from campaign `medium-stable-v1.1-20261022` in that
-archive. Every imported file's source hash in `provenance.json`, and the
-specification hash, were re-verified offline against the blobs at
-`4d80379c`; the selected C#04/Go02 bytes are unchanged from the earlier
-snapshot `1c9a43f24bad43c9027dbeca8c99986c9e809997`.
-
-The files were originally imported from local checkpoint revision
-`95d9fe0a62c1e7f9f078cdeacd5c38d318a6cdf9`. That revision includes a narrow
-C#04 timer-ordering repair (`Pipeline.cs` and an added native test group in
-`Tests/Program.cs`); every other imported file is byte-identical to the
-earlier import revision `1afa55557bea843cab901677eabd98e17f11c473`. These
-checkpoint revisions, and `2323de44` cited below, are not in the published
-branch history and may not be fetchable from it; `provenance.json` records
-them as lineage. The file hashes in `provenance.json` and `SOURCES.sha256`
-remain the byte-level binding.
+draft PR 69377). The imported C#04 includes the timer-ordering repair.
 
 C#04 and Go02 are **not admitted or qualified representatives**. They were
 chosen for this comparison because each passed one local and one Arm64
@@ -73,7 +49,6 @@ the imported campaign's cohort, Go01–Go05 passed both settings; C#01 and C#05 
 C#02 and C#03 failed 2 CPU; no Rust candidate passed a standard Docker
 smoke, so Rust is omitted. None of this is a language ranking.
 
-[`provenance.json`](provenance.json) binds the imported source bytes.
 Application code, manifests, locks and native test sources are unchanged;
 their original line endings are preserved. Generation-era per-app READMEs
 are replaced by the current shared guide. The receiver and load components
@@ -87,8 +62,8 @@ and ASP.NET Core 10.0.15 runtime images). Each `.dockerignore` excludes
 verified source set. Each build context carries a `SOURCES.sha256` manifest of
 its exact tracked bytes; the Docker build stage fails unless the copied
 files match it in both content and file set, so an image can only be built
-from the source-bound bytes. Any source change must regenerate the
-manifest and `provenance.json` together. Empty parent MSBuild files isolate the receiver from
+from the source-bound bytes. Regenerate the build-context manifest whenever
+those files change. Empty parent MSBuild files isolate the receiver from
 repository-wide build settings. The C# fixture (`csharp/Tests/fixtures.json`)
 is a projection of only the lookup and `validEvents`/`malformedEvents`
 input/expected data, without campaign metadata.

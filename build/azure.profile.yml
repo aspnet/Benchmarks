@@ -874,3 +874,178 @@ profiles:
         aliases:
           - warmup
           - secondary
+
+  # Individual machine profiles for dv7-amd-ubuntu-lin (Standard_D4as_v7, Ubuntu 26.04; D v7 evaluation)
+  dv7-amd-ubuntu-app:
+    variables:
+      serverAddress: 10.0.4.26
+      cores: 4
+    agents:
+      application:
+        endpoints:
+          - http://10.0.4.26:5001
+        aliases:
+          - main
+
+  dv7-amd-ubuntu-db:
+    variables:
+      databaseServer: 10.0.4.26
+      downstreamAddress: 10.0.4.26
+    agents:
+      db:
+        endpoints:
+          - http://10.0.4.26:5001
+        aliases:
+          - downstream
+          - extra
+
+  dv7-amd-ubuntu-load:
+    variables:
+      secondaryAddress: 10.0.4.26
+    agents:
+      load:
+        endpoints:
+          - http://10.0.4.26:5001
+        aliases:
+          - warmup
+          - secondary
+
+  # Individual machine profiles for dv7-amd-azl3-lin (Standard_D4as_v7, Azure Linux 3; D v7 evaluation)
+  dv7-amd-azl3-app:
+    variables:
+      serverAddress: 10.0.4.27
+      cores: 4
+    agents:
+      application:
+        endpoints:
+          - http://10.0.4.27:5001
+        aliases:
+          - main
+
+  dv7-amd-azl3-db:
+    variables:
+      databaseServer: 10.0.4.27
+      downstreamAddress: 10.0.4.27
+    agents:
+      db:
+        endpoints:
+          - http://10.0.4.27:5001
+        aliases:
+          - downstream
+          - extra
+
+  dv7-amd-azl3-load:
+    variables:
+      secondaryAddress: 10.0.4.27
+    agents:
+      load:
+        endpoints:
+          - http://10.0.4.27:5001
+        aliases:
+          - warmup
+          - secondary
+
+  # Individual machine profiles for dv7-arm-ubuntu-lin (Standard_D4ps_v7, Ubuntu 26.04; D v7 evaluation)
+  dv7-arm-ubuntu-app:
+    variables:
+      serverAddress: 10.0.4.28
+      cores: 4
+    agents:
+      application:
+        endpoints:
+          - http://10.0.4.28:5001
+        aliases:
+          - main
+
+  dv7-arm-ubuntu-db:
+    variables:
+      databaseServer: 10.0.4.28
+      downstreamAddress: 10.0.4.28
+    agents:
+      db:
+        endpoints:
+          - http://10.0.4.28:5001
+        aliases:
+          - downstream
+          - extra
+
+  dv7-arm-ubuntu-load:
+    variables:
+      secondaryAddress: 10.0.4.28
+    agents:
+      load:
+        endpoints:
+          - http://10.0.4.28:5001
+        aliases:
+          - warmup
+          - secondary
+
+  # Individual machine profiles for dv7-arm-azl3-lin (Standard_D4ps_v7, Azure Linux 3; D v7 evaluation)
+  dv7-arm-azl3-app:
+    variables:
+      serverAddress: 10.0.4.29
+      cores: 4
+    agents:
+      application:
+        endpoints:
+          - http://10.0.4.29:5001
+        aliases:
+          - main
+
+  dv7-arm-azl3-db:
+    variables:
+      databaseServer: 10.0.4.29
+      downstreamAddress: 10.0.4.29
+    agents:
+      db:
+        endpoints:
+          - http://10.0.4.29:5001
+        aliases:
+          - downstream
+          - extra
+
+  dv7-arm-azl3-load:
+    variables:
+      secondaryAddress: 10.0.4.29
+    agents:
+      load:
+        endpoints:
+          - http://10.0.4.29:5001
+        aliases:
+          - warmup
+          - secondary
+
+  # Individual machine profiles for dv7-db-lin (Standard_D4as_v7, Ubuntu 26.04; D v7 evaluation)
+  dv7-db-app:
+    variables:
+      serverAddress: 10.0.4.30
+      cores: 4
+    agents:
+      application:
+        endpoints:
+          - http://10.0.4.30:5001
+        aliases:
+          - main
+
+  dv7-db-db:
+    variables:
+      databaseServer: 10.0.4.30
+      downstreamAddress: 10.0.4.30
+    agents:
+      db:
+        endpoints:
+          - http://10.0.4.30:5001
+        aliases:
+          - downstream
+          - extra
+
+  dv7-db-load:
+    variables:
+      secondaryAddress: 10.0.4.30
+    agents:
+      load:
+        endpoints:
+          - http://10.0.4.30:5001
+        aliases:
+          - warmup
+          - secondary

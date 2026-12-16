@@ -81,6 +81,14 @@ variables:
     --db.buildKey containers-build-{{job.Source.DockerImageName}}-$(Build.BuildId)
     --db.source.sourceKey containers-source-{{job.Source.DockerImageName}}-$(Build.BuildId)
     --db.onConfigure \"job.DockerImageName += '-$(Build.BuildId)';\"
+# Pins the application to at most 16 cores (or all of them on smaller machines) using the profile's `cores` variable
+- name: containerMaxCpuSet
+  value: >-
+    --application.cpuSet \"{% if cores > 16 %}0-15{% else %}0-{{ cores | minus: 1 }}{% endif %}\"
+# Skips the crank run (without failing) when the application machine has fewer than 16 cores
+- name: containerRequire16Cores
+  value: >-
+    --application.options.requiredOperatingSystem \"{% if cores < 16 %}requires-16-cores{% endif %}\"
 - name: grpcJobs
   value: --config https://raw.githubusercontent.com/aspnet/Benchmarks/main/scenarios/grpc.benchmarks.yml
 - name: efcoreJobs

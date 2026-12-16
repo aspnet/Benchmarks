@@ -49,7 +49,7 @@ class TestSnapshots(unittest.TestCase):
                     current_roles = [
                         (role, framework, channel_selector.findall(line))
                         for line in f
-                        if not (template == "proxies" and "--property proxy=yarp-net80" in line)
+                        if not (template == "proxies" and "--property proxy=yarp-net11 " in line)
                         for role, framework in framework_selector.findall(line)
                     ]
                 self.assertTrue(current_roles, "current cohort has no managed roles")
@@ -63,30 +63,36 @@ class TestSnapshots(unittest.TestCase):
                         f"{template}: {role} must omit the channel and use the agent default",
                     )
 
-    def test_baseline_matrices_include_net10_net11_and_net12_once(self):
-        for template in ("baselines", "baselines-database"):
+    def test_baseline_matrices_list_each_framework_once(self):
+        net10_to_12 = [
+            ("10.0", "net10.0", "net10.0"),
+            ("11.0", "net11.0", "net11.0"),
+            ("12.0", "net12.0", "net12.0"),
+        ]
+        # The Orchard SQLite .NET 10 baseline was retired (#2234).
+        expected = {
+            "baselines": {"baselines": net10_to_12, "orchardBaselines": net10_to_12[1:]},
+            "baselines-database": {"baselines": net10_to_12},
+        }
+        for template, matrices_expected in expected.items():
             with self.subTest(template=template):
                 with open(os.path.join(_BUILD, f"{template}-scenarios.yml"),
                           encoding="utf-8") as f:
                     text = f.read()
-                matrices = re.findall(
-                    r"^- name: (?:baselines|orchardBaselines)\s*\n"
+                matrices = dict(re.findall(
+                    r"^- name: (baselines|orchardBaselines)\s*\n"
                     r"(.*?)(?=^- name:|^steps:|\Z)",
                     text, re.MULTILINE | re.DOTALL,
-                )
-                self.assertEqual(len(matrices), 2 if template == "baselines" else 1)
-                for matrix in matrices:
+                ))
+                self.assertEqual(sorted(matrices), sorted(matrices_expected))
+                for name, matrix in matrices.items():
                     versions = re.findall(
                         r'  - displayName: "(\d+\.\d+)"\s*\n'
                         r"\s+arguments: --application.framework (net\d+\.\d+)"
                         r" --property framework=(net\d+\.\d+)",
                         matrix,
                     )
-                    self.assertEqual(versions, [
-                        ("10.0", "net10.0", "net10.0"),
-                        ("11.0", "net11.0", "net11.0"),
-                        ("12.0", "net12.0", "net12.0"),
-                    ])
+                    self.assertEqual(versions, matrices_expected[name], f"{template}: {name}")
 
     def test_net11_workload_selectors_are_limited_to_baselines(self):
         allowed = {
@@ -100,11 +106,15 @@ class TestSnapshots(unittest.TestCase):
                     if not name.endswith((".yml", ".yaml")):
                         continue
                     with open(os.path.join(root, name), encoding="utf-8") as f:
-                        if selector.search(f.read()):
-                            self.assertTrue(
-                                root == _BUILD and name in allowed,
-                                f"{os.path.join(root, name)} has an unmigrated net11 selector",
-                            )
+                        lines = f.readlines()
+                    if root == _BUILD and name == "proxies-scenarios.yml":
+                        # The YARP-net11 entry is an intentional periodic .NET 11 baseline.
+                        lines = [l for l in lines if "--property proxy=yarp-net11 " not in l]
+                    if selector.search("".join(lines)):
+                        self.assertTrue(
+                            root == _BUILD and name in allowed,
+                            f"{os.path.join(root, name)} has an unmigrated net11 selector",
+                        )
 
     def test_each_config_produces_committed_yaml(self):
         for config_name, base_name, expected_files in CASES:

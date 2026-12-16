@@ -29,7 +29,7 @@ internal static class TlsBenchmarkOptionsHelper
     }
 
     public static X509Certificate2? GetCertificateOrNull(string? path, string? password)
-        => path is null ? null : new X509Certificate2(path, password);
+        => path is null ? null : X509CertificateLoader.LoadPkcs12FromFile(path, password);
 
     public static X509Certificate2 GetCertificateOrDefault(string? path, string? password, string hostname, bool isServer = true)
         => GetCertificateOrNull(path, password) ?? GenerateSelfSignedCertificate(hostname, isServer);
@@ -45,7 +45,7 @@ internal static class TlsBenchmarkOptionsHelper
         var cert = certReq.CreateSelfSigned(DateTimeOffset.UtcNow.AddMonths(-1), DateTimeOffset.UtcNow.AddMonths(1));
         if (OperatingSystem.IsWindows())
         {
-            cert = new X509Certificate2(cert.Export(X509ContentType.Pfx));
+            cert = X509CertificateLoader.LoadPkcs12(cert.Export(X509ContentType.Pfx), null);
         }
 
         return cert;

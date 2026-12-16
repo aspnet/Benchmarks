@@ -1,4 +1,6 @@
 # Secure Transport (SslStream & QUIC) scenarios
+# Disabled Dec 2026: every scenario condition ends in "&& false", so the set only dispatched skipped tasks.
+# It was removed from benchmarks_ci_pods.json; add it back there to re-enable. See https://github.com/aspnet/Benchmarks/pull/2238
 
 parameters:
   - name: arguments

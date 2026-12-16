@@ -10,4 +10,8 @@ internal class SslStreamClientConnection : SingleStreamConnection<SslStream>, IT
     public SslStreamClientConnection(SslStream _sslStream) => InnerStream = _sslStream;
 
     public Task<Stream> EstablishStreamAsync(TlsBenchmarkClientOptions options) => Task.FromResult<Stream>(ConsumeStream());
+
+    public void CompleteStreamWrites(Stream stream) { }
+
+    public Task DrainStreamAsync(Stream stream, bool discard = true) => Task.CompletedTask;
 }

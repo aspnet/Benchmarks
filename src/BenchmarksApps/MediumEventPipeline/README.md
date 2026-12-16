@@ -57,6 +57,6 @@ scenario and is that image's build context. Each context's
 `SOURCES.sha256` lists its exact tracked source files, and the build fails
 on any content or file-set difference (local build outputs, the
 `Dockerfile` and `.dockerignore` are excluded by the context's
-`.dockerignore`). Regenerate it with `provenance.json`
-whenever source changes. The
-`csharp-native` scenario builds `csharp\MediumPipeline.csproj` directly.
+`.dockerignore`). Regenerate it whenever the tracked build-context files
+change. The `csharp-native` scenario builds `csharp\MediumPipeline.csproj`
+directly.

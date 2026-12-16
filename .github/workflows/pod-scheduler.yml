@@ -1,0 +1,46 @@
+name: Pod scheduler
+
+on:
+  pull_request:
+    paths:
+      - "build/**"
+      - "scenarios/**"
+      - "scripts/pod-scheduler/**"
+      - ".github/workflows/pod-scheduler.yml"
+  push:
+    branches: [ main ]
+    paths:
+      - "build/**"
+      - "scenarios/**"
+      - "scripts/pod-scheduler/**"
+      - ".github/workflows/pod-scheduler.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: Test & check generated pipelines
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+    - uses: actions/checkout@v4
+
+    - uses: actions/setup-python@v5
+      with:
+        python-version: "3.12"
+
+    - name: Unit and snapshot tests
+      working-directory: scripts/pod-scheduler
+      run: python -m unittest discover tests -v
+
+    - name: Generated pipelines are up to date
+      run: |
+        python ./scripts/pod-scheduler/main.py --config ./build/benchmarks_ci_pods.json --yaml-output ./build
+        python ./scripts/pod-scheduler/main.py --config ./build/benchmarks_ci_azure_pods.json --base-name benchmarks-ci-azure --yaml-output ./build
+        python ./scripts/pod-scheduler/main.py --config ./build/benchmarks_ci_cobalt_pods.json --base-name benchmarks-ci-cobalt --yaml-output ./build
+        if ! git diff --ignore-cr-at-eol --exit-code -- build; then
+          echo "::error::Generated pipeline YAML is stale. Rerun the commands in build/README.md and commit the result."
+          exit 1
+        fi
