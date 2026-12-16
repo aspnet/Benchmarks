@@ -77,3 +77,13 @@ Ctrl+C or SIGTERM stops accepting new connections, lets in-flight requests finis
 Generated candidate source, admission review, and full test/validation
 history for this cohort are owned by the separate
 `dotnet-performance-tools` repository.
+
+### Benchmarks-only edits
+
+This copy follows the Benchmarks no-tests convention and differs from the
+measured candidate only in:
+
+- `tests/` is not included, and `MinimalTodo.slnx` drops its tests project.
+- This README omits the test sections.
+- `nuget.config` keeps the repository's `<disabledPackageSources><clear /></disabledPackageSources>`
+  section (restore configuration only; the app's packages and lock files are unchanged).
