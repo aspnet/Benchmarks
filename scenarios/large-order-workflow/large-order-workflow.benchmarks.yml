@@ -1,7 +1,7 @@
 # Large Order Workflow v1: three-role Crank scenario (see README.md).
-#   db          payment stub   (scenarios/large-order-workflow/payment-stub)
+#   db          payment stub   (src/BenchmarksApps/OrderWorkflow/payment-stub)
 #   application order service  (src/BenchmarksApps/OrderWorkflow/<language>)
-#   load        k6 journeys    (scenarios/large-order-workflow/load)
+#   load        k6 journeys    (src/BenchmarksApps/OrderWorkflow/load)
 # The machine profiles in build/azure.profile.yml and build/ci.profile.yml
 # place the db, application and load jobs and set serverAddress. The load job
 # also needs the db machine's address: pass --variable databaseServer=<db IP>.
@@ -27,8 +27,8 @@ jobs:
         branchOrCommit: main
         destinationFolder: app
         cacheOnAgent: false
-    dockerFile: app/scenarios/large-order-workflow/payment-stub/Dockerfile
-    dockerContextDirectory: app/scenarios/large-order-workflow/payment-stub
+    dockerFile: app/src/BenchmarksApps/OrderWorkflow/payment-stub/Dockerfile
+    dockerContextDirectory: app/src/BenchmarksApps/OrderWorkflow/payment-stub
     dockerImageName: "order-payment-stub-{{job.RunId}}"
     readyStateText: Payment stub started.
     buildTimeout: "00:20:00"
@@ -86,8 +86,8 @@ jobs:
         branchOrCommit: main
         destinationFolder: app
         cacheOnAgent: false
-    dockerFile: app/scenarios/large-order-workflow/load/Dockerfile
-    dockerContextDirectory: app/scenarios/large-order-workflow/load
+    dockerFile: app/src/BenchmarksApps/OrderWorkflow/load/Dockerfile
+    dockerContextDirectory: app/src/BenchmarksApps/OrderWorkflow/load
     dockerImageName: "order-k6-{{job.RunId}}"
     readyStateText: RUN_START
     waitForExit: true

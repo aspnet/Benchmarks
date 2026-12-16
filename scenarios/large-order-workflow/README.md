@@ -26,8 +26,8 @@ All base images are pinned by multi-arch index digest:
 | --- | --- | --- |
 | C# app | `mcr.microsoft.com/dotnet/sdk:10.0@sha256:cf3f65c82e25016f002204a1940137934f5a368b4fa7084b6b744b08a4832eff` | `mcr.microsoft.com/dotnet/aspnet:10.0@sha256:446dbac5f41166b69462c29c109999b5bfc893993c4fe112cfe4a25e953272c5` |
 | Go app | `golang:1.27.1@sha256:162be5298a40ed317005c8339c6de4d10d3eef336d66dc8e9259b03ab9d3a6d2` | `gcr.io/distroless/static-debian12:nonroot@sha256:afa5c872c891853ca7fcf1f12c3edb23f7eeef36189728842dd51042ff57f7ab` |
-| Payment stub (`payment-stub/`) | same `golang:1.27.1` digest | same distroless digest |
-| k6 load (`load/`) | n/a | `grafana/k6@sha256:632ddbc81a4a9fdc9e597da91ab1d8fcf1916dd988b43b4a4559d2f8d8e73d47` (k6 v2.0.0) |
+| Payment stub (`src/BenchmarksApps/OrderWorkflow/payment-stub`) | same `golang:1.27.1` digest | same distroless digest |
+| k6 load (`src/BenchmarksApps/OrderWorkflow/load`) | n/a | `grafana/k6@sha256:632ddbc81a4a9fdc9e597da91ab1d8fcf1916dd988b43b4a4559d2f8d8e73d47` (k6 v2.0.0) |
 
 ## Scenario
 
@@ -41,6 +41,11 @@ clones `aspnet/Benchmarks` (the `app` source, `branchOrCommit` defaulting to
 | `db` | `order-payment-stub` | database machine | Payment authorizer on port 9090 with a fixed 5 ms delay (`STUB_MODE=rule`) |
 | `application` | `order-csharp` / `order-go` | server machine | The order service on port 8080, limited to 4 CPUs (`cpuLimitRatio: 4`) and 6 GiB |
 | `load` | `order-k6` | load machine | k6 journeys (`load/journeys.js`, `load/plan.js`) run by `load/run.sh` |
+
+The order services, the payment stub and the k6 load image are all built from
+[`src/BenchmarksApps/OrderWorkflow`](../../src/BenchmarksApps/OrderWorkflow)
+(`csharp/`, `go/`, `payment-stub/` and `load/`); this folder holds only the
+scenario YAML and this README.
 
 The application calls the stub at `http://{{databaseServer}}:9090`, and k6
 targets `http://{{serverAddress}}:8080`. The load job checks `/healthz` and the
@@ -111,7 +116,7 @@ Benchmarks-only edits deliberately differ from the measured bytes:
   sections, added a provenance note and corrected a stale platform note.
 - `payment-stub/Dockerfile`: dropped `main_test.go` and the `go test` step.
   `go vet` and the release build are unchanged.
-- `load/Dockerfile`: `COPY` paths updated for this folder layout
+- `load/Dockerfile`: `COPY` paths updated for the Benchmarks folder layout
   (`run_campaign.sh` is shipped as `run.sh`).
 
 The `.dockerignore` files and the app Dockerfiles are byte-identical to the

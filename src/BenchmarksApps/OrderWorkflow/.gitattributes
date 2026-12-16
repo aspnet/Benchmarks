@@ -1,3 +1,5 @@
-# Preserve the frozen source bytes across checkouts.
+# Preserve the measured app, load and payment-stub bytes across checkouts.
 csharp/** -text
 go/** -text
+load/** -text
+payment-stub/** -text
