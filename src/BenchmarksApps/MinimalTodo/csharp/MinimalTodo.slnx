@@ -1,5 +1,5 @@
 <Solution>
   <Folder Name="/src/">
-    <Project Path="src/TodoApi/TodoApi.csproj" />
+    <Project Path="src/MinimalTodo/MinimalTodo.csproj" />
   </Folder>
 </Solution>

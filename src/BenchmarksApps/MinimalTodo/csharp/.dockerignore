@@ -1,6 +1,5 @@
-**/bin
-**/obj
-artifacts
-TestResults
-.git
-README.md
+**/bin/
+**/obj/
+**/.vs/
+Dockerfile
+.dockerignore

@@ -37,7 +37,7 @@ jobs:
     options:
       requiredOperatingSystem: linux
 
-  # Manual-only C# comparison job: builds src/TodoApi/TodoApi.csproj
+  # Manual-only C# comparison job: builds src/MinimalTodo/MinimalTodo.csproj
   # directly with Crank (no Docker) -- see README "Execution paths". Same
   # source/CPU/memory/port defaults as todo-csharp.
   todo-csharp-project:
@@ -48,7 +48,7 @@ jobs:
         branchOrCommit: main
         destinationFolder: app
         cacheOnAgent: false
-    project: app/src/BenchmarksApps/MinimalTodo/csharp/src/TodoApi/TodoApi.csproj
+    project: app/src/BenchmarksApps/MinimalTodo/csharp/src/MinimalTodo/MinimalTodo.csproj
     framework: net12.0
     channel: latest
     readyStateText: Application started.

@@ -1,100 +1,104 @@
-use std::{
-    env,
-    error::Error,
-    future::IntoFuture,
-    io::{self, Write},
-    process::ExitCode,
-    sync::Arc,
-    time::Duration,
-};
+use std::{net::Ipv4Addr, process::ExitCode, time::Duration};
 
-use tokio::{net::TcpListener, sync::Notify};
-use tracing::{error, info};
+use tokio::{net::TcpListener, sync::oneshot};
 
-const SHUTDOWN_TIMEOUT: Duration = Duration::from_secs(8);
+const SHUTDOWN_TIMEOUT: Duration = Duration::from_secs(10);
 
 #[tokio::main]
 async fn main() -> ExitCode {
-    tracing_subscriber::fmt()
-        .with_max_level(tracing::Level::INFO)
-        .with_writer(io::stderr)
-        .init();
+    let port_env = match std::env::var("PORT") {
+        Ok(value) => Some(value),
+        Err(std::env::VarError::NotPresent) => None,
+        Err(std::env::VarError::NotUnicode(_)) => {
+            eprintln!("error: invalid PORT: value is not valid Unicode");
+            return ExitCode::FAILURE;
+        }
+    };
+    let port = match minimal_todo::parse_port(port_env.as_deref()) {
+        Ok(port) => port,
+        Err(message) => {
+            eprintln!("error: {message}");
+            return ExitCode::FAILURE;
+        }
+    };
 
-    match run().await {
-        Ok(()) => ExitCode::SUCCESS,
-        Err(error) => {
-            error!(%error, "Application failed.");
+    let listener = match TcpListener::bind((Ipv4Addr::UNSPECIFIED, port)).await {
+        Ok(listener) => listener,
+        Err(err) => {
+            eprintln!("error: failed to bind 0.0.0.0:{port}: {err}");
+            return ExitCode::FAILURE;
+        }
+    };
+
+    let shutdown = match shutdown_signal() {
+        Ok(shutdown) => shutdown,
+        Err(err) => {
+            eprintln!("error: failed to install termination signal handlers: {err}");
+            return ExitCode::FAILURE;
+        }
+    };
+
+    let (signalled_tx, signalled_rx) = oneshot::channel();
+    let server = axum::serve(listener, minimal_todo::app()).with_graceful_shutdown(async move {
+        shutdown.await;
+        println!("Shutdown signal received; stopping.");
+        let _ = signalled_tx.send(());
+    });
+
+    println!("Listening on 0.0.0.0:{port}");
+    println!("Application started.");
+
+    // The deadline only starts counting once a shutdown signal has arrived.
+    let deadline = async {
+        if signalled_rx.await.is_ok() {
+            tokio::time::sleep(SHUTDOWN_TIMEOUT).await;
+        } else {
+            std::future::pending::<()>().await;
+        }
+    };
+
+    tokio::select! {
+        result = server.into_future() => match result {
+            Ok(()) => {
+                println!("Application stopped.");
+                ExitCode::SUCCESS
+            }
+            Err(err) => {
+                eprintln!("error: server failed: {err}");
+                ExitCode::FAILURE
+            }
+        },
+        () = deadline => {
+            eprintln!(
+                "error: graceful shutdown timed out after {}s; forcing exit",
+                SHUTDOWN_TIMEOUT.as_secs()
+            );
             ExitCode::FAILURE
         }
     }
 }
 
-async fn run() -> Result<(), Box<dyn Error>> {
-    let port_value = match env::var("PORT") {
-        Ok(value) => Some(value),
-        Err(env::VarError::NotPresent) => None,
-        Err(error) => return Err(format!("Cannot read PORT: {error}").into()),
-    };
-    let port = minimal_todo::parse_port(port_value.as_deref())?;
-    let signal = shutdown_signal()?;
-    let app = minimal_todo::router();
-    let listener = TcpListener::bind(("0.0.0.0", port))
-        .await
-        .map_err(|error| format!("Cannot bind 0.0.0.0:{port}: {error}"))?;
-    let shutdown = Arc::new(Notify::new());
-    let server = axum::serve(listener, app)
-        .with_graceful_shutdown(shutdown.clone().notified_owned())
-        .into_future();
-    tokio::pin!(server);
-
-    println!("Application started.");
-    io::stdout().flush()?;
-
-    tokio::select! {
-        result = &mut server => {
-            result?;
-            return Err("HTTP server stopped unexpectedly".into());
-        }
-        result = signal => result?,
+/// Registers termination-signal handlers immediately (so a signal arriving
+/// right after readiness is announced is not missed) and returns a future
+/// that completes when SIGTERM or SIGINT/Ctrl+C is received.
+fn shutdown_signal() -> std::io::Result<impl Future<Output = ()>> {
+    #[cfg(unix)]
+    {
+        use tokio::signal::unix::{SignalKind, signal};
+        let mut terminate = signal(SignalKind::terminate())?;
+        let mut interrupt = signal(SignalKind::interrupt())?;
+        Ok(async move {
+            tokio::select! {
+                _ = terminate.recv() => {}
+                _ = interrupt.recv() => {}
+            }
+        })
     }
-
-    info!("Shutdown requested; allowing up to 8 seconds to drain.");
-    shutdown.notify_one();
-    tokio::time::timeout(SHUTDOWN_TIMEOUT, &mut server)
-        .await
-        .map_err(|_| "Graceful shutdown timed out after 8 seconds; terminating remaining work")??;
-    info!("Application stopped.");
-    Ok(())
-}
-
-#[cfg(unix)]
-fn shutdown_signal() -> io::Result<impl Future<Output = io::Result<()>>> {
-    use tokio::signal::unix::{SignalKind, signal};
-
-    let mut terminate = signal(SignalKind::terminate())?;
-    let mut interrupt = signal(SignalKind::interrupt())?;
-    Ok(async move {
-        let received = tokio::select! {
-            received = terminate.recv() => received,
-            received = interrupt.recv() => received,
-        };
-        received.ok_or_else(|| io::Error::other("Termination signal stream closed unexpectedly"))
-    })
-}
-
-#[cfg(windows)]
-fn shutdown_signal() -> io::Result<impl Future<Output = io::Result<()>>> {
-    use tokio::signal::windows;
-
-    let mut interrupt = windows::ctrl_c()?;
-    let mut terminate = windows::ctrl_break()?;
-    let mut close = windows::ctrl_close()?;
-    Ok(async move {
-        let received = tokio::select! {
-            received = interrupt.recv() => received,
-            received = terminate.recv() => received,
-            received = close.recv() => received,
-        };
-        received.ok_or_else(|| io::Error::other("Termination signal stream closed unexpectedly"))
-    })
+    #[cfg(not(unix))]
+    {
+        let mut ctrl_c = tokio::signal::windows::ctrl_c()?;
+        Ok(async move {
+            ctrl_c.recv().await;
+        })
+    }
 }

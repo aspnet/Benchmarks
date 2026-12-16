@@ -1,92 +1,70 @@
-# Minimal Todo API
+# Minimal Todo API (Rust + Axum)
 
-A standalone, read-only service built with **Rust 1.96, Axum 0.8.9, and
-Tokio 1.53.1**. Five immutable structured records are initialized once at
-startup; Axum's `Json` serializer serializes those records on every
-successful request. There is no database, request-path filesystem access,
-external service, UI, or mutable business state.
+A standalone, read-only HTTP API that serves a fixed list of five Todos from immutable in-memory data.
+Records are a `static` array of plain Rust structs, serialized with `serde`/`serde_json` (via `axum::Json`) on every request.
 
-## Build and run
+| Request | Response |
+|---|---|
+| `GET /todos` | `200`, all five Todos as compact JSON, ascending `id` |
+| `GET /todos/{id}` | `200` for IDs `1`–`5`; otherwise empty `404` (including `0`, `01`, `-1`, `abc`) |
+| `GET /healthz` | `200`, `text/plain; charset=utf-8` body `ready` |
+| `POST`/`PUT`/`PATCH`/`DELETE` on `/todos` or `/todos/{id}` | empty `405` (data is never mutated) |
+| any other path | empty `404` |
 
-Prerequisites: Rust/Cargo 1.96 and the platform's native C linker. Rustup's
-`rust-toolchain.toml` selects the requested compiler (a floating minor
-version, not an exact patch pin). Direct dependencies are exactly pinned in
-`Cargo.toml`; `Cargo.lock` pins the complete dependency graph. The intended
-deployment platforms are native Linux x64 and ARM64 with glibc. Windows x64
-is also supported for local development.
+No compression, caching, conditional responses, or HTTPS redirection is enabled. HTTP/1.1 with keep-alive is served by hyper; Axum's `http2` feature is disabled.
+
+## Stack and prerequisites
+
+- Rust stable toolchain, edition 2024 (developed with rustc/cargo 1.99.1; minimum `rust-version` 1.85)
+- [Axum](https://github.com/tokio-rs/axum) 0.8 on Tokio 1 and hyper 1; `serde` 1 for JSON
+- Exact dependency versions are pinned in `Cargo.lock`
+- Optional: Docker (Linux containers) for the image build
+
+## Layout
+
+- `src/lib.rs` – Todo record type, fixture data, router, ID and `PORT` parsing
+- `src/main.rs` – configuration, bind, readiness log, signal handling, bounded graceful shutdown
+
+## Build and run locally
 
 ```sh
 cargo build --release --locked
-PORT=8080 ./target/release/minimal-todo
+./target/release/minimal-todo            # Windows: .\target\release\minimal-todo.exe
+PORT=9000 ./target/release/minimal-todo  # PowerShell: $env:PORT=9000; .\target\release\minimal-todo.exe
+curl http://localhost:8080/todos
 ```
 
-PowerShell:
+The service prints `Application started.` once it has bound its listener. It is intended for local use only.
 
-```powershell
-$env:PORT = '8080'
-.\target\release\minimal-todo.exe
-```
+## Configuration
 
-`PORT` defaults to `8080`. It must contain only decimal digits and represent a
-value from 1 through 65535. Whitespace, signs, empty values, zero, and overflow
-are rejected with a diagnostic and a nonzero exit code. The service binds to
-`0.0.0.0`; use your local firewall to restrict native-process access. Examples
-use loopback only; no automatic deployment or public exposure is configured.
+| Variable | Default | Notes |
+|---|---|---|
+| `PORT` | `8080` | Decimal `1`–`65535`; binds `0.0.0.0`. Invalid values or bind failures print an error to stderr and exit with status 1. |
 
-After successful binding and signal-handler initialization, stdout contains
-exactly one readiness line:
+No other settings; Tokio and Axum run with their default runtime configuration. Per-request access logging is not enabled; only startup, shutdown, and errors are logged.
 
-```text
-Application started.
-```
+## Container
 
 ```sh
-curl --http1.1 -i http://127.0.0.1:8080/healthz
-curl --http1.1 -i http://127.0.0.1:8080/todos
-curl --http1.1 -i http://127.0.0.1:8080/todos/1
+docker build -t minimal-todo .
+docker run --rm -p 8080:8080 minimal-todo
+docker stop <container>   # sends SIGTERM
 ```
 
-`GET /todos` returns all five records in ascending ID order, with exact compact
-UTF-8 JSON bytes and property order `id`, `title`, `dueBy`, `isComplete`.
-`GET /todos/1` through `/todos/5` return individual records. Missing or malformed
-IDs and unrelated paths return empty `404` responses. POST, PUT, PATCH, and
-DELETE on `/todos` or known item paths return empty `405` responses.
-`GET /healthz` returns plain text `ready`. HTTP/1.1 persistent connections are
-supported. Compression, response caching, conditional responses, content
-negotiation, HTTPS redirects, and per-request access logging are not enabled.
-No runtime network access is needed except serving client requests.
+Multi-stage build: `rust:1.99-slim-trixie` compiles the release binary; the runtime image is `debian:trixie-slim` running as non-root user `10001`. The binary is the exec-form entrypoint (PID 1), so signals reach it directly.
 
-## Shutdown and logging
+## Shutdown
 
-Use Ctrl+C locally, SIGTERM/SIGINT on Linux, or `docker stop --time 10`.
-Windows also handles Ctrl+Break and console-close notifications. The service
-stops accepting new connections and gives accepted work up to **8 seconds** to
-drain. A timeout is logged as an error and exits unsuccessfully; this leaves
-headroom inside the 10-second target. Startup failures, shutdown, and unexpected
-errors go to stderr. Normal Tokio worker-thread/runtime defaults are retained;
-the explicit drain deadline is the only lifecycle customization.
+On SIGTERM or SIGINT/Ctrl+C the server stops accepting connections, lets in-flight requests finish, logs `Application stopped.`, and exits 0. If draining takes longer than 10 seconds it logs a timeout error and exits 1.
 
-## Linux containers
+## Limitations
 
-The multi-stage build produces a release executable and a minimal
-`ubuntu:26.04` runtime with UID/GID 10001. Exec-form entrypoint preserves
-signal delivery; one application process runs per container. The image has
-no application credentials and does not need a writable filesystem.
+- `HEAD`/`OPTIONS` and trailing-slash behavior are left to Axum defaults (not part of the contract).
+- Non-GET methods on unknown IDs such as `/todos/9` also return `405`, because the route pattern matches.
+- No TLS or HTTP/2.
 
-On a **native Linux x64** Docker engine:
-
-```sh
-docker build --platform linux/amd64 -t minimal-todo:1 .
-docker run --rm --name minimal-todo-local --read-only --cap-drop ALL --security-opt no-new-privileges -p 127.0.0.1:8080:8080 minimal-todo:1
-# In a second terminal:
-curl --http1.1 -i http://127.0.0.1:8080/todos
-docker stop --time 10 minimal-todo-local
-```
-
-On a **native Linux ARM64** Docker engine, use `--platform linux/arm64`
-instead. Both base images are floating multi-architecture tags supporting
-x64 and ARM64; the locked Cargo graph still pins the complete dependency
-graph exactly.
+## Tests and validation
 
 Generated candidate source, admission review, and full test/validation
 history for this cohort are owned by the separate
