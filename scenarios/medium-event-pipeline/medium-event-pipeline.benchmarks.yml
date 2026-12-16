@@ -1,0 +1,181 @@
+variables:
+  serverAddress: ""
+  secondaryAddress: ""
+  receiverAddress: "{{secondaryAddress}}" # The receiver runs on the machine profile's load agent.
+  serverPort: 5017
+  receiverPort: 5018
+  # Supply a fresh 16-character lowercase hex namespace per run, or let CI derive
+  # one from a 4-digit case code and a build ID zero-padded to 12 digits.
+  mediumRunCase: ""
+  mediumRunBuild: ""
+  mediumRunId: "{% if mediumRunBuild != '' %}{{ mediumRunCase }}{{ mediumRunBuild | prepend: '000000000000' | slice: -12, 12 }}{% endif %}"
+  sourceRef: main # Pin with main#<40-hex aspnet/Benchmarks commit>; localFolder overrides it.
+  rate: 3300
+  vus: 1024
+
+jobs:
+  medium-receiver:
+    sources:
+      app:
+        repository: https://github.com/aspnet/Benchmarks.git
+        branchOrCommit: "{{sourceRef}}"
+        destinationFolder: app
+        cacheOnAgent: false
+    project: app/src/BenchmarksApps/MediumEventPipeline/receiver/MediumReceiver.csproj
+    framework: net10.0
+    sdkVersion: 10.0.404
+    selfContained: false
+    arguments: "--urls http://0.0.0.0:{{job.Port}} --run-id {{mediumRunId}} --max-concurrent-batches 64 --max-connections 128"
+    port: 5018
+    path: /healthz
+    readyStateText: Medium receiver ready.
+    timeout: 1800
+    buildTimeout: "00:10:00"
+    startTimeout: "00:05:00"
+    options:
+      requiredOperatingSystem: linux
+
+  # Comparison app jobs: source-bound Docker images, same pinned recipe as the smokes.
+  medium-csharp:
+    sources:
+      app:
+        repository: https://github.com/aspnet/Benchmarks.git
+        branchOrCommit: "{{sourceRef}}"
+        destinationFolder: app
+        cacheOnAgent: false
+    dockerFile: app/src/BenchmarksApps/MediumEventPipeline/csharp/Dockerfile
+    dockerContextDirectory: app/src/BenchmarksApps/MediumEventPipeline/csharp
+    dockerImageName: "medium-csharp-{{job.RunId}}"
+    dockerCommand: "--urls http://0.0.0.0:{{serverPort}} --SinkUrl http://{{receiverAddress}}:{{receiverPort}} --RunIdentifier {{mediumRunId}} --Profile production"
+    arguments: "--stop-timeout 15"
+    port: 5017
+    path: /healthz
+    cpuLimitRatio: 2
+    memoryLimitInBytes: 1073741824
+    timeout: 1800
+    buildTimeout: "00:10:00"
+    startTimeout: "00:05:00"
+    options:
+      requiredOperatingSystem: linux
+
+  medium-go:
+    sources:
+      app:
+        repository: https://github.com/aspnet/Benchmarks.git
+        branchOrCommit: "{{sourceRef}}"
+        destinationFolder: app
+        cacheOnAgent: false
+    dockerFile: app/src/BenchmarksApps/MediumEventPipeline/go/Dockerfile
+    dockerContextDirectory: app/src/BenchmarksApps/MediumEventPipeline/go
+    dockerImageName: "medium-go-{{job.RunId}}"
+    dockerCommand: "--listen 0.0.0.0:{{serverPort}} --sink http://{{receiverAddress}}:{{receiverPort}} --run-id {{mediumRunId}} --profile production"
+    arguments: "--stop-timeout 15"
+    port: 5017
+    path: /healthz
+    cpuLimitRatio: 2
+    memoryLimitInBytes: 1073741824
+    timeout: 1800
+    buildTimeout: "00:10:00"
+    startTimeout: "00:05:00"
+    options:
+      requiredOperatingSystem: linux
+
+  # Native C# option for daily runs: Crank builds and runs the project directly (no Docker).
+  medium-csharp-native:
+    sources:
+      app:
+        repository: https://github.com/aspnet/Benchmarks.git
+        branchOrCommit: "{{sourceRef}}"
+        destinationFolder: app
+        cacheOnAgent: false
+    project: app/src/BenchmarksApps/MediumEventPipeline/csharp/MediumPipeline.csproj
+    framework: net10.0
+    sdkVersion: 10.0.404
+    selfContained: false
+    buildArguments:
+      - "-p:RestoreLockedMode=true"
+    arguments: "--urls http://0.0.0.0:{{job.Port}} --SinkUrl http://{{receiverAddress}}:{{receiverPort}} --RunIdentifier {{mediumRunId}} --Profile production"
+    port: 5017
+    path: /healthz
+    # C#04 logs only warnings, so readiness uses Crank's port probe instead of startup text.
+    cpuLimitRatio: 2
+    memoryLimitInBytes: 1073741824
+    timeout: 1800
+    buildTimeout: "00:10:00"
+    startTimeout: "00:05:00"
+    options:
+      requiredOperatingSystem: linux
+
+  medium-load:
+    sources:
+      app:
+        repository: https://github.com/aspnet/Benchmarks.git
+        branchOrCommit: "{{sourceRef}}"
+        destinationFolder: app
+        cacheOnAgent: false
+    executable: app/src/BenchmarksApps/MediumEventPipeline/load/launch_crank_k6.py
+    noBuild: true
+    selfContained: false
+    isConsoleApp: true
+    waitForExit: true
+    arguments: ""
+    timeout: 1800
+    startTimeout: "00:20:00"
+    environmentVariables:
+      TARGET_URL: "http://{{serverAddress}}:{{serverPort}}/events"
+      MEDIUM_RECEIVER_URL: "http://{{receiverAddress}}:{{receiverPort}}"
+      MEDIUM_RUN: "{{mediumRunId}}"
+      RUN_TOKEN: "{{mediumRunId}}"
+      MEDIUM_PREWARM_EVENT: '{"eventId":"00000000-0000-0000-0000-000000000000","source":"sensor-01","kind":"gauge","valueMilli":1,"occurredUtc":"2026-10-12T10:00:00Z"}'
+      MEDIUM_WAIT_FOR_HEALTH_SECONDS: "900"
+      RESTART: "0"
+      SHARD: "0"
+      RATE: "{{rate}}"
+      PREALLOCATED_VUS: "{{vus}}"
+      MAX_VUS: "{{vus}}"
+      REQUEST_TIMEOUT_MS: "5000"
+      EVIDENCE_LIMIT: "0"
+    options:
+      requiredOperatingSystem: linux
+      downloadOutput: true
+      downloadFiles:
+        - app/src/BenchmarksApps/MediumEventPipeline/load/warmup-summary.json
+        - app/src/BenchmarksApps/MediumEventPipeline/load/measurement-summary.json
+        - app/src/BenchmarksApps/MediumEventPipeline/load/prewarm.json
+        - app/src/BenchmarksApps/MediumEventPipeline/load/application-stats.json
+        - app/src/BenchmarksApps/MediumEventPipeline/load/receiver-stats.json
+
+# Agent bindings follow the CI pod's three machine profiles: application on the
+# sut (app) machine, receiver on the load-profile machine and the load generator
+# on the db-profile machine. Explicit --<service>.endpoints arguments still apply.
+scenarios:
+  csharp:
+    receiver: {job: medium-receiver, agent: load}
+    application: {job: medium-csharp}
+    load: {job: medium-load, agent: db}
+  go:
+    receiver: {job: medium-receiver, agent: load}
+    application: {job: medium-go}
+    load: {job: medium-load, agent: db}
+  csharp-native:
+    receiver: {job: medium-receiver, agent: load}
+    application: {job: medium-csharp-native}
+    load: {job: medium-load, agent: db}
+
+profiles:
+  1cpu:
+    variables:
+      rate: 2200
+    agents:
+      application:
+        cpuLimitRatio: 1
+      load: {}
+      db: {}
+  2cpu:
+    variables:
+      rate: 3300
+    agents:
+      application:
+        cpuLimitRatio: 2
+      load: {}
+      db: {}
