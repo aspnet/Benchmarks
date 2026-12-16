@@ -8,62 +8,50 @@ public static class OrderStatus
     public const string Cancelled = "CANCELLED";
 }
 
-/// <summary>An order. Only <see cref="Status"/> changes after creation (CONFIRMED to CANCELLED).</summary>
-public sealed class Order(long id, int customerId, string region, string status, string? authorizationId, Quote quote, (int ProductId, int Quantity)[] lines)
+public sealed class Order(long orderId, int customerId, string region, string status, string? authorizationId, Quote quote)
 {
-    public long Id { get; } = id;
+    public long OrderId { get; } = orderId;
     public int CustomerId { get; } = customerId;
     public string Region { get; } = region;
     public string? AuthorizationId { get; } = authorizationId;
     public Quote Quote { get; } = quote;
-    public (int ProductId, int Quantity)[] Lines { get; } = lines;
-    public string Status { get; private set; } = status;
+    public Lock Sync { get; } = new();
 
-    /// <summary>Atomically moves a CONFIRMED order to CANCELLED.</summary>
-    public bool TryCancel()
-    {
-        lock (this)
-        {
-            if (Status != OrderStatus.Confirmed) return false;
-            Status = OrderStatus.Cancelled;
-            return true;
-        }
-    }
+    /// <summary>Guarded by <see cref="Sync"/>.</summary>
+    public string Status { get; set; } = status;
+
+    public IReadOnlyList<CartLine> Lines => Quote.Lines.Select(l => new CartLine(l.ProductId, l.Quantity)).ToList();
 }
 
-/// <summary>Retains the newest ORDER_CAPACITY orders, evicting the lowest orderId (section 5.3).</summary>
+/// <summary>Retains the newest orders; beyond capacity the lowest orderId is evicted.</summary>
 public sealed class OrderStore(int capacity, Stats stats)
 {
-    private readonly Dictionary<long, Order> _map = new();
-    private readonly PriorityQueue<long, long> _ids = new();
     private readonly Lock _sync = new();
-    private long _nextId;
-
-    public long NextId() => Interlocked.Increment(ref _nextId);
+    private readonly Dictionary<long, Order> _byId = new();
+    private readonly PriorityQueue<long, long> _ids = new();
 
     public int Count
     {
-        get { lock (_sync) return _map.Count; }
+        get { lock (_sync) return _byId.Count; }
     }
 
     public void Add(Order order)
     {
-        var evicted = 0;
         lock (_sync)
         {
-            _map[order.Id] = order;
-            _ids.Enqueue(order.Id, order.Id);
-            while (_map.Count > capacity)
+            _byId[order.OrderId] = order;
+            _ids.Enqueue(order.OrderId, order.OrderId);
+            while (_byId.Count > capacity)
             {
-                _map.Remove(_ids.Dequeue());
-                evicted++;
+                _byId.Remove(_ids.Dequeue());
+                Interlocked.Increment(ref stats.OrdersEvicted);
             }
         }
-        if (evicted > 0) Interlocked.Add(ref stats.OrdersEvicted, evicted);
     }
 
     public Order? Get(long id)
     {
-        lock (_sync) return _map.GetValueOrDefault(id);
+        lock (_sync)
+            return _byId.GetValueOrDefault(id);
     }
 }

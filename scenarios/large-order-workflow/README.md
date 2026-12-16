@@ -16,7 +16,7 @@ load generator and the payment stub, and one scenario file.
 
 The apps live in `src/BenchmarksApps/OrderWorkflow/{csharp,go}`, each with
 its own `Dockerfile` and README. They are the candidates selected in the
-December 2026 campaign: C# `lcv1-csharp-a3` (ASP.NET Core, .NET 10) and Go
+December 2026 campaign: C# `lcv1-csharp-a5` (ASP.NET Core, .NET 10) and Go
 `lcv1-go-a1` (`net/http`). There is no Rust implementation this month: only
 one of five generated Rust candidates passed admission, so Rust was deferred.
 
@@ -89,19 +89,23 @@ resource overrides (`--application.sources.app.branchOrCommit`,
 
 ## Measured results (month 1)
 
-Linux ARM64 Cobalt lab, Docker, 4 CPUs and 6 GiB, J1 175, 8 qualifying runs
-per language across the admitted candidates. App CPU is Crank's
+Linux ARM64 Cobalt lab, Docker, 4 CPUs and 6 GiB, J1 175, two qualifying
+runs per admitted candidate (10 for C#, 8 for Go). App CPU is Crank's
 `benchmarks/cpu` divided by 4 host cores.
 
 | Language | Selected | Mean app CPU (% of 4 cores) |
 | --- | --- | --- |
-| C# | `lcv1-csharp-a3` | 27.84 |
+| C# | `lcv1-csharp-a5` | 28.17 |
 | Go | `lcv1-go-a1` | 15.12 |
 
 These are the month-1 baselines that later regenerations are compared against.
+C# was re-selected after the first adoption: a generated candidate (`lcv1-csharp-a2`)
+had been rejected by a local test-harness fault, not by its own behavior. Once it
+was re-admitted and measured, all five C# candidates qualified, and the median
+of the five moved from `lcv1-csharp-a3` (27.84) to `lcv1-csharp-a5` (28.17).
 They were measured with the dotnet-performance-tools campaign wiring, which
-supplies the same sources from a local folder. This YAML was not run on the
-lab itself.
+supplies the same sources from a local folder. This YAML itself was only
+smoke-tested on the lab (short runs), not used for the measurements.
 
 ## No-tests convention
 

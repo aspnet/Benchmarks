@@ -1,13 +1,9 @@
 <Project Sdk="Microsoft.NET.Sdk.Web">
-
   <PropertyGroup>
-    <RootNamespace>OrderWorkflow</RootNamespace>
-    <AssemblyName>OrderWorkflow</AssemblyName>
     <OutputType>Exe</OutputType>
+    <RootNamespace>OrderWorkflow</RootNamespace>
   </PropertyGroup>
-
   <ItemGroup>
     <InternalsVisibleTo Include="OrderWorkflow.Tests" />
   </ItemGroup>
-
 </Project>

@@ -1,9 +1,7 @@
 **/bin/
 **/obj/
-**/TestResults/
 tests/
-.vs/
-*.user
-README.md
+**/*.user
+**/.vs/
 Dockerfile
 .dockerignore

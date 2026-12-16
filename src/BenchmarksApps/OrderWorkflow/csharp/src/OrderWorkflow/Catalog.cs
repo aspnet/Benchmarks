@@ -1,10 +1,8 @@
-using System.Security.Cryptography;
-using System.Text;
 using System.Text.Json.Serialization;
 
 namespace OrderWorkflow;
 
-/// <summary>An immutable catalog product. Serializes to the contract's product shape.</summary>
+/// <summary>An immutable catalog product. Serializes to the public product shape.</summary>
 public sealed class Product
 {
     public required int Id { get; init; }
@@ -15,17 +13,16 @@ public sealed class Product
     public required long PriceCents { get; init; }
     public required long WeightGrams { get; init; }
 
-    [JsonIgnore] public int InitialStock { get; init; }
+    [JsonIgnore] public long InitialStock { get; init; }
 
-    /// <summary>Indexes into <see cref="Catalog.Words"/> of the three name words.</summary>
-    [JsonIgnore] public int[] WordIds { get; init; } = [];
+    /// <summary>Word ids (0..47) of the adjective, material and noun in the name.</summary>
+    [JsonIgnore] internal int[] WordIds { get; init; } = [];
 }
 
-/// <summary>Deterministic catalog generation (section 3.1) and static reference data.</summary>
-public static class Catalog
+public sealed class Catalog
 {
-    public const ulong Seed = 0x4C41524745563101;
-    public const ulong Gamma = 0x9E3779B97F4A7C15;
+    public const ulong Seed = 0x4C41524745563101UL;
+    public const ulong Gamma = 0x9E3779B97F4A7C15UL;
 
     public static readonly string[] Adjectives =
         ["Compact", "Classic", "Rugged", "Smart", "Deluxe", "Portable", "Modern", "Vintage", "Ultra", "Eco", "Pro", "Essential", "Premium", "Mini", "Heavy", "Swift"];
@@ -34,80 +31,128 @@ public static class Catalog
     public static readonly string[] Nouns =
         ["Lamp", "Chair", "Kettle", "Backpack", "Desk", "Speaker", "Jacket", "Bottle", "Clock", "Blender", "Tent", "Mirror", "Shelf", "Camera", "Bicycle", "Rug"];
 
-    /// <summary>All 48 name words: adjectives (0..15), materials (16..31), nouns (32..47).</summary>
-    public static readonly string[] Words = [.. Adjectives, .. Materials, .. Nouns];
+    private readonly Product[] _products; // index = id, slot 0 unused
+    private readonly Dictionary<string, int> _wordIds = new(StringComparer.OrdinalIgnoreCase);
+    private readonly SearchIndex[] _byCategory = new SearchIndex[Pricing.CategoryCount + 1];
+    private readonly SearchIndex[] _byWord = new SearchIndex[48];
 
-    public const int CategoryCount = 24;
+    public Catalog(int size)
+    {
+        Size = size;
+        _products = new Product[size + 1];
+        for (var i = 1; i <= size; i++)
+            _products[i] = Generate(i);
 
-    /// <summary>Category discount percent, indexed by categoryId (index 0 unused).</summary>
-    public static readonly long[] CategoryDiscountPercent =
-        [0, 0, 5, 10, 0, 15, 0, 5, 20, 0, 10, 0, 5, 0, 15, 0, 10, 5, 0, 20, 0, 10, 0, 5, 0];
+        for (var w = 0; w < 16; w++)
+        {
+            _wordIds[Adjectives[w]] = w;
+            _wordIds[Materials[w]] = 16 + w;
+            _wordIds[Nouns[w]] = 32 + w;
+        }
+
+        var catLists = Enumerable.Range(0, Pricing.CategoryCount + 1).Select(_ => new List<Product>()).ToArray();
+        var wordLists = Enumerable.Range(0, 48).Select(_ => new List<Product>()).ToArray();
+        for (var i = 1; i <= size; i++)
+        {
+            var p = _products[i];
+            catLists[p.CategoryId].Add(p);
+            foreach (var w in p.WordIds)
+                wordLists[w].Add(p);
+        }
+        for (var c = 1; c <= Pricing.CategoryCount; c++)
+            _byCategory[c] = new SearchIndex(catLists[c]);
+        for (var w = 0; w < 48; w++)
+            _byWord[w] = new SearchIndex(wordLists[w]);
+    }
+
+    public int Size { get; }
+
+    public Product? Get(long id) => id >= 1 && id <= Size ? _products[id] : null;
 
     public static ulong Mix64(ulong z)
     {
-        z = (z ^ (z >> 30)) * 0xBF58476D1CE4E5B9;
-        z = (z ^ (z >> 27)) * 0x94D049BB133111EB;
-        return z ^ (z >> 31);
+        unchecked
+        {
+            z = (z ^ (z >> 30)) * 0xBF58476D1CE4E5B9UL;
+            z = (z ^ (z >> 27)) * 0x94D049BB133111EBUL;
+            return z ^ (z >> 31);
+        }
     }
 
-    public static ulong Hash(ulong i, ulong f) => Mix64(Seed + (i * 16 + f) * Gamma);
+    public static ulong Hash(ulong i, ulong f) => unchecked(Mix64(Seed + (i * 16 + f) * Gamma));
 
-    public static Product CreateProduct(int i)
+    public static Product Generate(int id)
     {
-        var ui = (ulong)i;
-        ulong h1 = Hash(ui, 1), h2 = Hash(ui, 2), h3 = Hash(ui, 3), h4 = Hash(ui, 4);
+        var i = (ulong)id;
+        ulong h1 = Hash(i, 1), h2 = Hash(i, 2), h3 = Hash(i, 3), h4 = Hash(i, 4);
         int adj = (int)(h1 % 16), mat = (int)((h1 >> 8) % 16), noun = (int)((h1 >> 16) % 16);
         return new Product
         {
-            Id = i,
-            Sku = "SKU-" + i.ToString("D6", System.Globalization.CultureInfo.InvariantCulture),
+            Id = id,
+            Sku = "SKU-" + id.ToString("D6", System.Globalization.CultureInfo.InvariantCulture),
             Name = Adjectives[adj] + " " + Materials[mat] + " " + Nouns[noun],
             CategoryId = (int)(h2 % 24 + 1),
             BrandId = (int)((h2 >> 16) % 48 + 1),
             PriceCents = (long)(199 + h3 % 9801),
             WeightGrams = (long)(50 + (h3 >> 20) % 4951),
-            InitialStock = i % 1000 == 0 ? 0 : (int)(20000 + h4 % 30001),
+            InitialStock = id % 1000 == 0 ? 0 : (long)(20000 + h4 % 30001),
             WordIds = [adj, 16 + mat, 32 + noun],
         };
     }
 
-    /// <summary>Generates products 1..n; index 0 of the result is null so that products[id] works.</summary>
-    public static Product[] Generate(int n)
+    public SearchResult Search(SearchQuery q)
     {
-        var products = new Product[n + 1];
-        Parallel.For(1, n + 1, i => products[i] = CreateProduct(i));
-        return products;
-    }
+        int wordId = -1;
+        if (q.Word is not null && !_wordIds.TryGetValue(q.Word, out wordId))
+            return new SearchResult(0, q.Page, q.PageSize, []);
 
-    /// <summary>SHA-256 over the digest lines defined in section 3.1, as lowercase hex.</summary>
-    public static string Digest(Product[] products)
-    {
-        using var sha = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
-        var sb = new StringBuilder();
-        for (var i = 1; i < products.Length; i++)
+        SearchIndex? catIndex = q.CategoryId is int c ? _byCategory[c] : null;
+        SearchIndex? wordIndex = wordId >= 0 ? _byWord[wordId] : null;
+        var index = (catIndex, wordIndex) switch
         {
-            var p = products[i];
-            sb.Clear();
-            sb.Append(p.Id).Append('|').Append(p.Sku).Append('|').Append(p.Name).Append('|')
-              .Append(p.CategoryId).Append('|').Append(p.BrandId).Append('|').Append(p.PriceCents).Append('|')
-              .Append(p.WeightGrams).Append('|').Append(p.InitialStock).Append('\n');
-            sha.AppendData(Encoding.UTF8.GetBytes(sb.ToString()));
+            (not null, not null) => catIndex.IdAsc.Length <= wordIndex.IdAsc.Length ? catIndex : wordIndex,
+            (not null, null) => catIndex,
+            _ => wordIndex!,
+        };
+        var ordered = q.Sort switch
+        {
+            SearchSort.PriceAsc => index.PriceAsc,
+            SearchSort.PriceDesc => index.PriceDesc,
+            _ => index.IdAsc,
+        };
+
+        long skip = (q.Page - 1) * q.PageSize;
+        long total = 0;
+        var items = new List<Product>(Math.Min(q.PageSize, 64));
+        foreach (var p in ordered)
+        {
+            if (q.CategoryId is int cat && p.CategoryId != cat) continue;
+            if (wordId >= 0 && p.WordIds[0] != wordId && p.WordIds[1] != wordId && p.WordIds[2] != wordId) continue;
+            if (p.PriceCents < q.MinPrice || p.PriceCents > q.MaxPrice) continue;
+            if (total >= skip && items.Count < q.PageSize)
+                items.Add(p);
+            total++;
         }
-        return Convert.ToHexStringLower(sha.GetHashAndReset());
+        return new SearchResult(total, q.Page, q.PageSize, items);
     }
 
-    public static long TaxBps(string region) => region switch
+    private sealed class SearchIndex
     {
-        "R1" => 0,
-        "R2" => 500,
-        "R3" => 625,
-        "R4" => 725,
-        "R5" => 800,
-        "R6" => 875,
-        "R7" => 950,
-        "R8" => 1025,
-        _ => -1,
-    };
+        public SearchIndex(List<Product> byId)
+        {
+            IdAsc = [.. byId];
+            PriceAsc = [.. byId.OrderBy(p => p.PriceCents).ThenBy(p => p.Id)];
+            PriceDesc = [.. byId.OrderByDescending(p => p.PriceCents).ThenBy(p => p.Id)];
+        }
 
-    public static bool IsValidRegion(string region) => TaxBps(region) >= 0;
+        public Product[] IdAsc { get; }
+        public Product[] PriceAsc { get; }
+        public Product[] PriceDesc { get; }
+    }
 }
+
+public enum SearchSort { IdAsc, PriceAsc, PriceDesc }
+
+public sealed record SearchQuery(int? CategoryId, string? Word, long MinPrice, long MaxPrice, SearchSort Sort, long Page, int PageSize);
+
+public sealed record SearchResult(long Total, long Page, int PageSize, List<Product> Items);

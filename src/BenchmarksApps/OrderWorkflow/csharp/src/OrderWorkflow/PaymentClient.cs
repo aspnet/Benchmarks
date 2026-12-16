@@ -1,26 +1,28 @@
 using System.Net;
+using System.Net.Http.Headers;
 using System.Text.Json;
 
 namespace OrderWorkflow;
 
 public enum PaymentOutcome { Approved, Declined, Failed }
 
-public sealed record PaymentRequest(long OrderId, int CustomerId, long AmountCents);
-
 public readonly record struct PaymentResult(PaymentOutcome Outcome, string? AuthorizationId);
 
-/// <summary>Client for the external payment service (section 6): HTTP/1.1, pooled connections, 2 s timeout, no retry.</summary>
+public sealed record PaymentRequest(long OrderId, int CustomerId, long AmountCents);
+
+/// <summary>Client for POST {PAYMENT_URL}/authorize: pooled HTTP/1.1, 2000 ms per call, no retries.</summary>
 public sealed class PaymentClient : IDisposable
 {
-    public static readonly TimeSpan Timeout = TimeSpan.FromMilliseconds(2000);
+    private static readonly TimeSpan CallTimeout = TimeSpan.FromMilliseconds(2000);
+    private static readonly MediaTypeHeaderValue JsonContentType = new("application/json");
 
-    private readonly HttpClient _http;
     private readonly Uri _authorizeUri;
+    private readonly HttpClient _http;
     private readonly ILogger _logger;
 
-    public PaymentClient(string authorizeUrl, ILogger logger)
+    public PaymentClient(Uri authorizeUri, ILogger logger)
     {
-        _authorizeUri = new Uri(authorizeUrl, UriKind.Absolute);
+        _authorizeUri = authorizeUri;
         _logger = logger;
         var handler = new SocketsHttpHandler
         {
@@ -28,70 +30,80 @@ public sealed class PaymentClient : IDisposable
             UseCookies = false,
             AllowAutoRedirect = false,
             AutomaticDecompression = DecompressionMethods.None,
-            PooledConnectionLifetime = TimeSpan.FromMinutes(5),
             PooledConnectionIdleTimeout = TimeSpan.FromSeconds(60),
-            ConnectTimeout = Timeout,
+            ConnectTimeout = CallTimeout,
         };
         _http = new HttpClient(handler)
         {
-            Timeout = Timeout,
+            Timeout = Timeout.InfiniteTimeSpan, // enforced per call below
             DefaultRequestVersion = HttpVersion.Version11,
             DefaultVersionPolicy = HttpVersionPolicy.RequestVersionExact,
         };
     }
 
-    public async Task<PaymentResult> AuthorizeAsync(PaymentRequest request, CancellationToken cancellationToken)
+    public async Task<PaymentResult> AuthorizeAsync(long orderId, int customerId, long amountCents)
     {
+        using var cts = new CancellationTokenSource(CallTimeout);
         try
         {
-            var body = JsonSerializer.SerializeToUtf8Bytes(request, AppJsonContext.Default.PaymentRequest);
-            using var message = new HttpRequestMessage(HttpMethod.Post, _authorizeUri)
+            var body = JsonSerializer.SerializeToUtf8Bytes(new PaymentRequest(orderId, customerId, amountCents), AppJsonContext.Default.PaymentRequest);
+            using var request = new HttpRequestMessage(HttpMethod.Post, _authorizeUri)
             {
-                Content = new ByteArrayContent(body) { Headers = { { "Content-Type", "application/json" } } },
+                Version = HttpVersion.Version11,
+                VersionPolicy = HttpVersionPolicy.RequestVersionExact,
+                Content = new ByteArrayContent(body) { Headers = { ContentType = JsonContentType } },
             };
-            using var response = await _http.SendAsync(message, HttpCompletionOption.ResponseContentRead, cancellationToken);
-            if (response.StatusCode != HttpStatusCode.OK) return Failed();
-            var bytes = await response.Content.ReadAsByteArrayAsync(cancellationToken);
-            return Interpret(bytes, request.OrderId);
+            using var response = await _http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, cts.Token);
+            if (response.StatusCode != HttpStatusCode.OK)
+                return new PaymentResult(PaymentOutcome.Failed, null);
+            var payload = await response.Content.ReadAsByteArrayAsync(cts.Token);
+            return Interpret(payload, orderId);
         }
-        catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or OperationCanceledException or IOException)
+        catch (Exception ex) when (ex is HttpRequestException or OperationCanceledException or IOException)
         {
-            _logger.LogDebug(ex, "Payment call for order {OrderId} failed", request.OrderId);
-            return Failed();
+            return new PaymentResult(PaymentOutcome.Failed, null);
         }
         catch (Exception ex)
         {
-            _logger.LogError(ex, "Unexpected error calling the payment service for order {OrderId}", request.OrderId);
-            return Failed();
+            _logger.LogError(ex, "Unexpected error calling payment service for order {OrderId}", orderId);
+            return new PaymentResult(PaymentOutcome.Failed, null);
         }
     }
 
-    /// <summary>Validates a 200 response body against the request.</summary>
-    public static PaymentResult Interpret(byte[] body, long orderId)
+    /// <summary>Validates a 200 response body; anything malformed or mismatched is a failure.</summary>
+    internal static PaymentResult Interpret(byte[] payload, long orderId)
     {
+        var failed = new PaymentResult(PaymentOutcome.Failed, null);
+        JsonDocument doc;
         try
         {
-            using var doc = JsonDocument.Parse(body);
-            var root = doc.RootElement;
-            if (root.ValueKind != JsonValueKind.Object) return Failed();
-            if (!root.TryGetProperty("orderId", out var id) || !JsonInput.TryGetInteger(id, out var responseOrderId) || responseOrderId != orderId) return Failed();
-            if (!root.TryGetProperty("approved", out var approved) || approved.ValueKind is not (JsonValueKind.True or JsonValueKind.False)) return Failed();
-            var hasAuth = root.TryGetProperty("authorizationId", out var auth);
-            if (approved.GetBoolean())
-            {
-                if (!hasAuth || auth.ValueKind != JsonValueKind.String) return Failed();
-                var authId = auth.GetString();
-                return string.IsNullOrEmpty(authId) ? Failed() : new PaymentResult(PaymentOutcome.Approved, authId);
-            }
-            return hasAuth && auth.ValueKind != JsonValueKind.Null ? Failed() : new PaymentResult(PaymentOutcome.Declined, null);
+            doc = JsonDocument.Parse(payload);
         }
         catch (JsonException)
         {
-            return Failed();
+            return failed;
+        }
+        using (doc)
+        {
+            var root = doc.RootElement;
+            if (root.ValueKind != JsonValueKind.Object)
+                return failed;
+            if (!root.TryGetProperty("orderId", out var id) || !JsonInput.IsInteger(id) || !id.TryGetInt64(out var echoed) || echoed != orderId)
+                return failed;
+            if (!root.TryGetProperty("approved", out var approved) || approved.ValueKind is not (JsonValueKind.True or JsonValueKind.False))
+                return failed;
+            var hasAuth = root.TryGetProperty("authorizationId", out var auth);
+            if (approved.ValueKind == JsonValueKind.True)
+            {
+                return hasAuth && auth.ValueKind == JsonValueKind.String && auth.GetString() is { Length: > 0 } authId
+                    ? new PaymentResult(PaymentOutcome.Approved, authId)
+                    : failed;
+            }
+            return !hasAuth || auth.ValueKind == JsonValueKind.Null
+                ? new PaymentResult(PaymentOutcome.Declined, null)
+                : failed;
         }
     }
-
-    private static PaymentResult Failed() => new(PaymentOutcome.Failed, null);
 
     public void Dispose() => _http.Dispose();
 }

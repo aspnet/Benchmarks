@@ -1,103 +1,107 @@
 namespace OrderWorkflow;
 
 /// <summary>
-/// Live per-product stock (section 5.2). Each product has its own lock; multi-product
-/// reservations lock products in ascending ID order, so they are atomic and deadlock-free.
-/// No lock is ever held across the payment call.
+/// Live stock per product. Each product has its own lock; multi-line reservations take the
+/// locks of their own products in ascending id order (deadlock-free) and only briefly.
 /// </summary>
 public sealed class Inventory
 {
-    private sealed class Cell
-    {
-        public long OnHand;
-        public long Reserved;
-    }
-
-    private readonly Cell[] _cells;
+    private readonly Lock[] _locks;
+    private readonly long[] _onHand;
+    private readonly long[] _reserved;
     private long _unitsReserved;
 
-    public Inventory(Product[] products)
+    public Inventory(Catalog catalog)
     {
-        _cells = new Cell[products.Length];
-        for (var i = 1; i < products.Length; i++) _cells[i] = new Cell { OnHand = products[i].InitialStock };
+        _locks = new Lock[catalog.Size + 1];
+        _onHand = new long[catalog.Size + 1];
+        _reserved = new long[catalog.Size + 1];
+        for (var id = 1; id <= catalog.Size; id++)
+        {
+            _locks[id] = new Lock();
+            _onHand[id] = catalog.Get(id)!.InitialStock;
+        }
     }
 
     public long UnitsReserved => Interlocked.Read(ref _unitsReserved);
 
     public long Available(int productId)
     {
-        var cell = _cells[productId];
-        lock (cell) return cell.OnHand - cell.Reserved;
+        lock (_locks[productId])
+            return _onHand[productId] - _reserved[productId];
     }
 
     /// <summary>
-    /// Reserves every line or nothing. Returns null on success, otherwise the ascending IDs of
-    /// every product whose available stock is below the requested quantity.
+    /// Reserves every line or none. Returns null on success, otherwise the ascending ids of the
+    /// products whose available stock is below the requested quantity.
     /// </summary>
-    /// <param name="lines">Lines sorted by ascending, distinct productId.</param>
-    public List<int>? TryReserve(IReadOnlyList<(int ProductId, int Quantity)> lines)
+    /// <param name="lines">Distinct products in ascending id order.</param>
+    public List<int>? TryReserve(IReadOnlyList<CartLine> lines)
     {
-        var locked = 0;
+        var acquired = 0;
         try
         {
-            List<int>? shortIds = null;
-            for (; locked < lines.Count; locked++)
+            foreach (var line in lines)
             {
-                var (id, qty) = lines[locked];
-                var cell = _cells[id];
-                Monitor.Enter(cell);
-                if (cell.OnHand - cell.Reserved < qty) (shortIds ??= []).Add(id);
+                _locks[line.ProductId].Enter();
+                acquired++;
             }
-            if (shortIds is not null) return shortIds;
 
-            long total = 0;
-            foreach (var (id, qty) in lines)
+            List<int>? shortIds = null;
+            foreach (var line in lines)
             {
-                _cells[id].Reserved += qty;
-                total += qty;
+                if (_onHand[line.ProductId] - _reserved[line.ProductId] < line.Quantity)
+                    (shortIds ??= []).Add(line.ProductId);
             }
-            Interlocked.Add(ref _unitsReserved, total);
+            if (shortIds is not null)
+                return shortIds;
+
+            long units = 0;
+            foreach (var line in lines)
+            {
+                _reserved[line.ProductId] += line.Quantity;
+                units += line.Quantity;
+            }
+            Interlocked.Add(ref _unitsReserved, units);
             return null;
         }
         finally
         {
-            for (var i = locked - 1; i >= 0; i--) Monitor.Exit(_cells[lines[i].ProductId]);
+            for (var i = acquired - 1; i >= 0; i--)
+                _locks[lines[i].ProductId].Exit();
         }
     }
 
-    /// <summary>Consumes a previous reservation: stock leaves onHand.</summary>
-    public void Commit(IReadOnlyList<(int ProductId, int Quantity)> lines)
+    /// <summary>Consumes a successful reservation: stock leaves the warehouse.</summary>
+    public void Commit(IReadOnlyList<CartLine> lines)
     {
-        foreach (var (id, qty) in lines)
+        foreach (var line in lines)
         {
-            var cell = _cells[id];
-            lock (cell)
+            lock (_locks[line.ProductId])
             {
-                cell.Reserved -= qty;
-                cell.OnHand -= qty;
+                _reserved[line.ProductId] -= line.Quantity;
+                _onHand[line.ProductId] -= line.Quantity;
             }
-            Interlocked.Add(ref _unitsReserved, -qty);
+            Interlocked.Add(ref _unitsReserved, -line.Quantity);
         }
     }
 
-    /// <summary>Returns a previous reservation to available stock.</summary>
-    public void Release(IReadOnlyList<(int ProductId, int Quantity)> lines)
+    public void Release(IReadOnlyList<CartLine> lines)
     {
-        foreach (var (id, qty) in lines)
+        foreach (var line in lines)
         {
-            var cell = _cells[id];
-            lock (cell) cell.Reserved -= qty;
-            Interlocked.Add(ref _unitsReserved, -qty);
+            lock (_locks[line.ProductId])
+                _reserved[line.ProductId] -= line.Quantity;
+            Interlocked.Add(ref _unitsReserved, -line.Quantity);
         }
     }
 
-    /// <summary>Restocks the quantities of a cancelled order.</summary>
-    public void Restock(IReadOnlyList<(int ProductId, int Quantity)> lines)
+    public void Restock(IReadOnlyList<CartLine> lines)
     {
-        foreach (var (id, qty) in lines)
+        foreach (var line in lines)
         {
-            var cell = _cells[id];
-            lock (cell) cell.OnHand += qty;
+            lock (_locks[line.ProductId])
+                _onHand[line.ProductId] += line.Quantity;
         }
     }
 }
