@@ -1,0 +1,7 @@
+**/bin/
+**/obj/
+tests/
+**/*.user
+**/.vs/
+Dockerfile
+.dockerignore

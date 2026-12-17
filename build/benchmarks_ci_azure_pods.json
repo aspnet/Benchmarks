@@ -132,6 +132,14 @@
             "type": 3,
             "pods": ["azure-arm64", "azure2-amd64", "cobalt-cloud-lin", "cobalt-cloud-lin-azl3", "dv7-amd-ubuntu", "dv7-amd-azl3", "dv7-arm-ubuntu", "dv7-arm-azl3"],
             "estimated_runtime": 15.0
+        },
+        {
+            "name": "Large Order Workflow",
+            "template": "large-order-workflow-scenarios.yml",
+            "type": 3,
+            "pods": ["cobalt-cloud-lin"],
+            "estimated_runtime": 10.0,
+            "timeout": 60
         }
     ]
 }
