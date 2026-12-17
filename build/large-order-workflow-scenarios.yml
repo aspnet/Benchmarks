@@ -1,0 +1,54 @@
+# Large Order Workflow v1: one Docker case per language at the fixed
+# month-1 operating point (J1 175 journeys/s, 4 CPUs, 6 GiB; set in
+# scenarios/large-order-workflow/large-order-workflow.benchmarks.yml).
+# C# runs every regular slot; Go runs on the shared weekly slot (once per
+# 14 half-days per pipeline/pod). Rust is deferred.
+# Needs a three-machine pod whose db profile sets databaseServer: the db
+# machine hosts the payment stub, the sut the order service and the load
+# machine the k6 journeys (see the scenario README).
+parameters:
+- name: arguments
+  type: string
+  default: ''
+- name: connection
+  type: string
+  default: ''
+- name: serviceBusQueueName
+  type: string
+  default: ''
+- name: serviceBusNamespace
+  type: string
+  default: ''
+- name: condition
+  type: string
+  default: 'true'
+- name: scenarios
+  type: object
+  default:
+  - name: csharp
+    displayName: C# Docker
+    arguments: --scenario csharp --property order/language=csharp --property order/framework=net10.0 --property order/candidate=lcv1-csharp-a5
+    condition: 'true'
+  - name: go
+    displayName: Go Docker
+    arguments: --scenario go --property order/language=go --property order/framework=net-http --property order/candidate=lcv1-go-a1
+    condition: Math.round(Date.now() / 43200000) % 14 == 0
+
+steps:
+- ${{ each scenario in parameters.scenarios }}:
+  - task: PublishToAzureServiceBus@2
+    condition: succeededOrFailed()
+    displayName: Large Order Workflow ${{ scenario.displayName }} - 4 CPU - 6 GiB - J1 175
+    timeoutInMinutes: 15
+    inputs:
+      connectedServiceName: ${{ parameters.connection }}
+      serviceBusQueueName: ${{ parameters.serviceBusQueueName }}
+      serviceBusNamespace: ${{ parameters.serviceBusNamespace }}
+      waitForCompletion: true
+      useDataContractSerializer: "false"
+      messageBody: |
+        {
+          "name": "crank",
+          "condition": "(${{ parameters.condition }}) && (${{ scenario.condition }})",
+          "args": [ "--session $(session) $(largeOrderWorkflowJobs) ${{ scenario.arguments }} --db.sources.app.branchOrCommit \"#$(Build.SourceVersion)\" --application.sources.app.branchOrCommit \"#$(Build.SourceVersion)\" --load.sources.app.branchOrCommit \"#$(Build.SourceVersion)\" --variable rate=175 --variable warmup=30 --variable duration=60 --variable label=ci-$(Build.BuildId) --property scenario=LargeOrderWorkflow-${{ scenario.name }} --property size=4cpu-6gib-j1-175 --property order/scenario=large-order-workflow-v1 --property order/execution=docker --property order/cohort=lcv1-2026-12 --property order/ratePolicy=fixed-moderate-j1-v1 --property cpu=4 --property memoryBytes=6442450944 --property rate=175 --property order/cpu=4 --property order/memoryBytes=6442450944 --property order/rate=175 ${{ parameters.arguments }} $(azureProfile) --config https://raw.githubusercontent.com/aspnet/Benchmarks/main/scenarios/steadystate.profile.yml --no-metadata --no-measurements --command-line-property --table ContainerBenchmarks --sql SQL_CONNECTION_STRING --cert-tenant-id SQL_SERVER_TENANTID --cert-client-id SQL_SERVER_CLIENTID --cert-path SQL_SERVER_CERT_PATH --cert-sni --chart" ]
+        }

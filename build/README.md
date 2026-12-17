@@ -176,3 +176,20 @@ minutes. See `scenarios/minimal-todo/README.md` for exact profile names,
 byte limits, commands, and execution paths. Generation, admission, and
 calibration tooling remain in the separate `dotnet-performance-tools`
 repository; this directory only carries the scheduled dispatch template.
+
+## Large Order Workflow
+
+`large-order-workflow-scenarios.yml` dispatches one Docker case per language
+from `scenarios/large-order-workflow/large-order-workflow.benchmarks.yml` on the
+Azure `cobalt-cloud-lin` pod only. The scenario needs three machines: the
+payment stub runs on the db machine, the order service on the sut and k6 on the
+load machine. Its load job needs `databaseServer`, which only pods with a db
+profile provide. Cobalt is also the only machine class where its fixed point
+(4 CPUs, 6 GiB, J1 175 journeys/s) was calibrated and smoke-tested.
+
+Subject to the existing pod condition, C# (`lcv1-csharp-a5`) runs every regular
+slot, and Go (`lcv1-go-a1`) runs only when
+`Math.round(Date.now() / 43200000) % 14 == 0` (weekly per pipeline/pod). Rust is
+deferred. The enclosing timeout is 60 minutes: two 15-minute case budgets plus
+30 minutes of headroom. See `scenarios/large-order-workflow/README.md` for the
+contract, load model and month-1 results.

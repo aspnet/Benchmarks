@@ -726,13 +726,27 @@ jobs:
       serviceBusNamespace: aspnetbenchmarks
       arguments: "$(ciProfile) --profile dv7-amd-ubuntu-app --profile dv7-amd-azl3-load --profile dv7-db-db "
 
+- job: Large_Order_Workflow_cobalt_cloud_lin
+  displayName: 13- Large Order Workflow cobalt-cloud-lin
+  pool: server
+  timeoutInMinutes: 60
+  dependsOn: [Minimal_Todo_dv7_arm_ubuntu, Trends_Database_cobalt_cloud_lin_azl3, Trends_Database_dv7_amd_azl3]
+  condition: succeededOrFailed()
+  steps:
+  - template: large-order-workflow-scenarios.yml
+    parameters:
+      connection: ASPNET Benchmarks Service Bus
+      serviceBusQueueName: azurearm64
+      serviceBusNamespace: aspnetbenchmarks
+      arguments: "$(ciProfile) --profile cobalt-cloud-lin-server-app --profile cobalt-cloud-lin-client-load --profile cobalt-cloud-lin-db-db "
+
 # GROUP 14
 
 - job: Trends_Database_dv7_arm_azl3
   displayName: 14- Trends Database dv7-arm-azl3
   pool: server
   timeoutInMinutes: 120
-  dependsOn: [Trends_Database_dv7_amd_ubuntu]
+  dependsOn: [Trends_Database_dv7_amd_ubuntu, Large_Order_Workflow_cobalt_cloud_lin]
   condition: succeededOrFailed()
   steps:
   - template: trend-database-scenarios.yml

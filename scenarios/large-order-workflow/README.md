@@ -87,6 +87,15 @@ Select `go` for the Go implementation. `--variable rate=...`, `warmup`,
 resource overrides (`--application.sources.app.branchOrCommit`,
 `--application.cpuLimitRatio`, `--application.memoryLimitInBytes`).
 
+### Scheduled runs
+
+`build/large-order-workflow-scenarios.yml` runs this YAML in the Azure CI
+pipeline (`build/benchmarks-ci-azure.yml`) on the `cobalt-cloud-lin` pod only,
+at the month-1 point above (4 CPUs, 6 GiB, J1 175). C# runs every regular slot
+and Go weekly. There, the pod's per-machine profiles place the jobs, and
+`cobalt-cloud-lin-db-db` sets `databaseServer`, so no `--variable` is needed.
+See `build/README.md`.
+
 ## Measured results (month 1)
 
 Linux ARM64 Cobalt lab, Docker, 4 CPUs and 6 GiB, J1 175, two qualifying
